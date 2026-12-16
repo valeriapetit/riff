@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Riff</title>
+<meta name="claude:search" content="A tablet-first guitar practice app prototype. You paste the tabs or chords of songs you like, warm up with scales shown as tab with the current note lit in time with a metronome, then flow straight into a song with adjustable auto-scroll and a click track. Dark frosted-glass look with a week strip of practice days; like a tab reader, scale trainer or practice journal.">
+<style>
+:root{color-scheme:dark;--bg:#07090c;--card:rgba(26,28,34,.62);--solid:#16191e;--ink:#f5f5f7;--mute:rgba(235,235,245,.64);--line:rgba(255,255,255,.13);--acc:#ff7a59;--accInk:#1d0b05;--chord:#ffb39c;--go:#30d158;--lock:#30a46c;--glass:blur(26px) saturate(185%);--rim:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(255,255,255,.04);--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"SF Pro Text",sans-serif;overflow-x:clip;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60% 40% at 6% 0%,rgba(255,122,89,.22),transparent 70%),radial-gradient(55% 45% at 100% 40%,rgba(255,214,10,.10),transparent 70%),radial-gradient(70% 50% at 30% 100%,rgba(10,132,255,.13),transparent 70%)}
+.wrap{max-width:720px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+h1{font-size:30px;font-weight:700;letter-spacing:-.03em;margin:0;line-height:1.1}
+h1 small{font-size:12px;font-weight:600;color:var(--mute);letter-spacing:0;margin-left:6px}
+h2{font-size:22px;letter-spacing:-.02em;margin:0 0 6px;line-height:1.15}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:22px 4px 8px}
+p{margin:0 0 10px}
+.mute{color:var(--mute)}.small{font-size:13px}
+.glass{background:var(--card);-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:var(--rim);border:1px solid var(--line);border-radius:24px}
+@media (prefers-reduced-transparency:reduce){.glass{background:var(--solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;min-height:44px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:999px;padding:0 18px;font-size:17px;font-weight:600;background:var(--ink);color:#0b0d10}
+.btn.acc{background:var(--acc);color:var(--accInk)}
+.btn.ghost{background:rgba(255,255,255,.08);color:var(--ink);border:1px solid var(--line)}
+.btn[disabled]{opacity:.45}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-weight:600;font-size:15px;white-space:nowrap}
+.pill.on{background:var(--acc);color:var(--accInk);border-color:transparent}
+.link{color:var(--acc);font-weight:600;padding:0 4px}
+svg{display:block}
+.top{display:flex;align-items:center;gap:10px;margin:10px 0 16px}
+.top h1{flex:1}
+/* hero */
+.hero{padding:20px;margin-bottom:12px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:14px 0 6px;text-align:center}
+.week span{font-size:12px;color:var(--mute)}
+.week i{display:block;width:28px;height:28px;margin:4px auto 0;border-radius:50%;border:1.5px solid var(--line)}
+.week i.on{background:var(--go);border-color:var(--go)}
+.week i.today{border-color:var(--ink)}
+.pick{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:15px}
+.pick select{flex:1;min-height:44px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid var(--line);padding:0 12px;font-size:16px;font-weight:600}
+.row2{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px}
+/* songs */
+.songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.song{display:flex;align-items:center;gap:12px;text-align:left;padding:14px 16px;width:100%;min-height:72px}
+.song b{display:block;font-size:17px;line-height:1.25}
+.song span{font-size:13px;color:var(--mute)}
+.song .go{margin-left:auto;flex:none;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center}
+.add{border:1.5px dashed var(--line);border-radius:24px;color:var(--mute);font-weight:600;min-height:72px}
+.foot{margin-top:26px;text-align:center;font-size:13px;color:var(--mute)}
+.foot svg{display:inline-block;vertical-align:-2px;margin-right:4px}
+/* sheet overlay */
+#ov{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+#ov[hidden]{display:none}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.5)}
+.panel{position:relative;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:26px 26px 0 0;padding:18px 18px calc(20px + env(safe-area-inset-bottom));background:rgba(22,24,30,.86);animation:up .28s cubic-bezier(.2,.9,.3,1)}
+@media(min-width:700px){#ov{align-items:center}.panel{border-radius:26px}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.panel .hd{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.panel .hd h2{flex:1;margin:0}
+label.f{display:block;font-size:13px;color:var(--mute);margin:12px 2px 6px}
+.in,textarea{width:100%;min-height:46px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);padding:10px 12px;font-size:16px}
+textarea{min-height:240px;font-family:var(--mono);font-size:14px;line-height:1.45;white-space:pre;overflow:auto;resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+.file{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:14px;color:var(--acc);font-weight:600;min-height:44px;cursor:pointer}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.chk{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);margin-bottom:8px;width:100%;text-align:left}
+.chk.on{border-color:var(--acc);background:rgba(255,122,89,.12)}
+.chk .box{flex:none;width:24px;height:24px;border-radius:7px;border:1.5px solid var(--line);display:grid;place-items:center}
+.chk.on .box{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.chk b{display:block;font-size:15px}.chk span{font-size:13px;color:var(--mute)}
+.seg{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stepper{display:inline-flex;align-items:center;gap:6px}
+.stepper output{min-width:74px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+/* practice */
+.pv{position:fixed;inset:0;display:flex;flex-direction:column}
+.pbar{display:flex;align-items:center;gap:8px;margin:calc(8px + env(safe-area-inset-top)) 10px 0;padding:4px 6px;border-radius:999px}
+.pbar .t{flex:1;line-height:1.2;padding:0 4px}
+.pbar .t b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbar .t span{font-size:12px;color:var(--mute)}
+.sheet{flex:1;overflow:auto;padding:22px clamp(16px,5vw,48px) 45vh;font-family:var(--mono);line-height:1.5;-webkit-overflow-scrolling:touch}
+.sheet div{white-space:pre;min-height:1.5em}
+.sheet .ch{color:var(--chord);font-weight:700}
+.sheet .tb{color:#e9e9ee}
+.sheet .sec{font-family:system-ui,-apple-system,sans-serif;font-weight:700;color:var(--acc);margin-top:.6em;font-size:.8em}
+.sheet .end{color:var(--mute);font-family:system-ui,sans-serif;font-size:14px;margin-top:2em;text-align:center}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:0 10px calc(10px + env(safe-area-inset-bottom));padding:10px;border-radius:26px}
+.ctl .grp{display:flex;align-items:center;gap:6px}
+.ctl input[type=range]{width:min(34vw,200px);accent-color:var(--acc);height:44px}
+.ctl .sep{width:1px;height:28px;background:var(--line)}
+.banner{margin:10px 10px 0;padding:10px 14px;border-radius:18px;font-size:14px;display:flex;align-items:center;gap:8px}
+.banner i{width:10px;height:10px;border-radius:50%;background:var(--go);flex:none}
+/* warm-up */
+.wu{max-width:900px}
+.prog{height:6px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden;margin:4px 0 14px}
+.prog i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.now{display:flex;align-items:center;gap:18px;padding:18px 20px;margin-bottom:12px}
+.beat{flex:none;width:86px;height:86px;border-radius:50%;display:grid;place-items:center;font:700 34px/1 var(--mono);border:2px solid var(--line);transition:background .08s}
+.beat.flash{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.now .big{font-size:clamp(22px,4vw,30px);font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.tab{position:relative;display:flex;overflow-x:auto;padding:14px 10px;margin-bottom:12px;scrollbar-width:none;font-family:var(--mono)}
+.tab::-webkit-scrollbar{display:none}
+.col{display:flex;flex-direction:column;flex:none;border-radius:10px;transition:background .1s}
+.col span{width:clamp(30px,4.4vw,44px);height:clamp(30px,4.4vw,44px);display:grid;place-items:center;font-size:clamp(15px,2.2vw,20px);background:linear-gradient(transparent calc(50% - .5px),var(--line) calc(50% - .5px),var(--line) calc(50% + .5px),transparent calc(50% + .5px))}
+.col span b{background:var(--bg);padding:0 3px;border-radius:6px;font-weight:700}
+.col.lab span{color:var(--mute);background:none;font-size:14px}
+.col.on{background:rgba(255,122,89,.2)}
+.col.on span b{background:var(--acc);color:var(--accInk)}
+.col.done span b{opacity:.45}
+.wctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.next{margin-top:14px;padding:14px 18px;font-size:15px}
+.finish{text-align:center;padding:30px 20px;margin-top:20vh}
+.finish .n{font:700 64px/1 var(--mono);color:var(--acc);margin:16px 0}
+.toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;padding:12px 18px;border-radius:22px;font-size:15px;font-weight:600;white-space:nowrap}
+@media(max-width:520px){.ctl .sep{display:none}.beat{width:68px;height:68px;font-size:28px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="app"><div class="wrap"><h1>Riff</h1><p class="mute">Loading…</p></div></div>
+<div id="ov" hidden></div>
+<script>
+{
+const app=document.getElementById('app'),ov=document.getElementById('ov');
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>key(new Date());
+const uid=()=>Math.random().toString(36).slice(2,9);
+const I={
+ play:'<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
+ pause:'<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>',
+ back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+ close:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+ check:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+ lock:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#30a46c" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'
+};
+
+/* ---------- data ---------- */
+const DEMO={id:'demo',title:'Morning Coffee (demo)',artist:'Made for Riff, free to use',bpm:80,speed:3,text:
+`Tempo 80 · Strum: down, down-up, up-down-up
+
+[Verse]
+Am            C
+Morning coffee, strings in tune
+G                 Em
+Fingers waking up too soon
+Am            C
+Count it slowly, one two three
+G              E
+Play it like it's meant to be
+
+[Riff]
+e|-----------------0---|
+B|-------------1-------|
+G|---------2-----------|
+D|-----2---------------|
+A|-0-------------------|
+E|---------------------|
+
+[Chorus]
+F        C        G        Am
+Practice makes it mine
+F        C        E
+One more time, one more time
+
+[Riff]
+e|-----------------0---|
+B|-------------1-------|
+G|---------2-----------|
+D|-----2---------------|
+A|-0-------------------|
+E|---------------------|`};
+
+/* strings: 0 = low E ... 5 = high e */
+const SN=['E','A','D','G','B','e'];
+const SCALES=[
+ {id:'spider',name:'Finger warm-up 1-2-3-4',hint:'One finger per fret, every string. Clean notes before speed.',notes:[0,1,2,3,4,5].flatMap(s=>[1,2,3,4].map(f=>[s,f]))},
+ {id:'emPent',name:'E minor pentatonic, open',hint:'Open strings plus frets 2 and 3. The classic rock and blues box.',notes:[[0,0],[0,3],[1,0],[1,2],[2,0],[2,2],[3,0],[3,2],[4,0],[4,3],[5,0],[5,3]]},
+ {id:'amPent',name:'A minor pentatonic, 5th fret',hint:'Index on fret 5, ring or pinky on 7 and 8.',notes:[[0,5],[0,8],[1,5],[1,7],[2,5],[2,7],[3,5],[3,7],[4,5],[4,8],[5,5],[5,8]]},
+ {id:'cMaj',name:'C major, open',hint:'One octave, from C on the A string up to C on the B string.',notes:[[1,3],[2,0],[2,2],[2,3],[3,0],[3,2],[4,0],[4,1]]},
+ {id:'gMaj',name:'G major, open, 2 octaves',hint:'From the low G to the high G. Watch the F sharp on fret 4 and fret 2.',notes:[[0,3],[1,0],[1,2],[1,3],[2,0],[2,2],[2,4],[3,0],[3,2],[4,0],[4,1],[4,3],[5,0],[5,2],[5,3]]}
+];
+const seqOf=sc=>sc.notes.concat(sc.notes.slice(0,-1).reverse());
+
+const K='riff.v1';
+function fresh(){return{songs:[DEMO],log:[],lastSong:'demo',size:20,warm:{scales:['spider','amPent'],passes:2,bpm:60,climb:true}}}
+let S=fresh();
+try{const s=JSON.parse(localStorage.getItem(K));if(s&&Array.isArray(s.songs))S=Object.assign(fresh(),s,{warm:Object.assign(fresh().warm,s.warm||{})})}catch(e){}
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+const getSong=id=>S.songs.find(s=>s.id===id);
+const curSong=()=>getSong(S.lastSong)||S.songs[0];
+
+/* ---------- metronome (Web Audio) ---------- */
+let ac=null;
+const M={on:false,bpm:80,next:0,beat:0,cb:null,timer:0,gen:0};
+function audio(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){ac=null}}
+const tnow=()=>ac?ac.currentTime:performance.now()/1000;
+function click(t,accent){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=accent?1600:1050;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(accent?.6:.4,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.05);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.06)}
+function startMetro(bpm,cb){audio();M.gen++;M.on=true;M.bpm=bpm;M.beat=0;M.cb=cb;M.next=tnow()+.12;tick()}
+function tick(){if(!M.on)return;const g=M.gen;while(M.next<tnow()+.12){const b=M.beat,t=M.next,cb=M.cb;if(ac)try{click(t,b%4===0)}catch(e){}setTimeout(()=>{if(M.on&&M.gen===g&&cb)cb(b)},Math.max(0,(t-tnow())*1000));M.beat++;M.next+=60/M.bpm}M.timer=setTimeout(tick,25)}
+function stopMetro(){M.on=false;M.gen++;clearTimeout(M.timer)}
+
+/* keep the screen awake where the browser allows */
+let wake=null;
+async function awake(on){try{if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}else if(!on&&wake){await wake.release();wake=null}}catch(e){wake=null}}
+
+let toastT=0;
+function toast(msg){document.querySelectorAll('.toast').forEach(t=>t.remove());const t=document.createElement('div');t.className='toast glass';t.textContent=msg;document.body.appendChild(t);clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),2600)}
+
+/* ---------- overlay sheet ---------- */
+function sheet(title,body){ov.innerHTML=`<div class="scrim"></div><div class="panel glass" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hd"><h2>${esc(title)}</h2><button class="pill" data-x aria-label="Close">${I.close}</button></div>${body}</div>`;ov.hidden=false;ov.querySelector('.scrim').onclick=closeSheet;ov.querySelector('[data-x]').onclick=closeSheet}
+function closeSheet(){ov.hidden=true;ov.innerHTML=''}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)closeSheet()});
+
+/* ---------- log helpers ---------- */
+const minsOn=k=>S.log.filter(e=>e.d===k).reduce((a,e)=>a+(e.min||0),0);
+const didOn=k=>S.log.some(e=>e.d===k);
+function streak(){let n=0;const d=new Date();if(!didOn(key(d)))d.setDate(d.getDate()-1);while(didOn(key(d))){n++;d.setDate(d.getDate()-1)}return n}
+function lastPlayed(id){const e=[...S.log].reverse().find(x=>x.song===id);if(!e)return'Not played yet';const diff=Math.round((new Date(today())-new Date(e.d))/864e5);return diff===0?'Played today':diff===1?'Played yesterday':`Played ${diff} days ago`}
+function logIt(entry){if(entry.min<1&&!entry.warm)return false;S.log.push(entry);if(S.log.length>2000)S.log=S.log.slice(-2000);save();return true}
+
+/* ---------- home ---------- */
+let view='home';
+function home(){stopAll();view='home';
+ const t=today(),days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return{k:key(d),l:'SMTWTFS'[d.getDay()]}});
+ const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
+ const est=warmMinutes();
+ app.innerHTML=`<div class="wrap">
+ <div class="top"><h1>Riff<small>alpha 0.1</small></h1><button class="pill" id="addTop">+ Song</button></div>
+ <section class="hero glass">
+  <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
+  <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
+  <div class="week">${days.map(x=>`<div><span>${x.l}</span><i class="${didOn(x.k)?'on':''} ${x.k===t?'today':''}" title="${x.k}"></i></div>`).join('')}</div>
+  ${S.songs.length?`<div class="pick"><span class="mute">Then play</span><select id="pick" aria-label="Song to play after the warm-up">${S.songs.map(s=>`<option value="${esc(s.id)}" ${s===song?'selected':''}>${esc(s.title)}</option>`).join('')}</select></div>`:''}
+  <button class="btn acc" id="go">${I.play} Warm up, then play</button>
+  <div class="row2"><span class="mute small">${S.warm.scales.length} scale${S.warm.scales.length===1?'':'s'} · about ${est} min</span><button class="link" id="setup">Change warm-up</button></div>
+ </section>
+ <h3>Your songs</h3>
+ <div class="songs">${S.songs.map(s=>`<button class="song glass" data-id="${esc(s.id)}"><div><b>${esc(s.title)}</b><span>${esc(s.artist?s.artist+' · ':'')}${lastPlayed(s.id)}</span></div><i class="go">${I.play}</i></button>`).join('')}
+  <button class="add" id="add">+ Add a song</button></div>
+ <div class="foot">${I.lock}Private: everything stays on this device. No account, no tracking.<br><button class="link small" id="bk">Back up or restore my songs</button></div>
+ </div>`;
+ app.querySelectorAll('.song').forEach(b=>b.onclick=()=>practice(b.dataset.id));
+ $('#add').onclick=$('#addTop').onclick=()=>editSong();
+ $('#setup').onclick=setup;
+ $('#bk').onclick=backup;
+ const p=$('#pick');if(p)p.onchange=()=>{S.lastSong=p.value;save()};
+ $('#go').onclick=()=>{if(!S.songs.length&&!S.warm.scales.length)return editSong();warmup()};
+ scrollTo(0,0)}
+
+/* ---------- add / edit ---------- */
+function cleanPaste(t){return String(t).replace(/\r\n?/g,'\n').replace(/\[\/?(ch|tab)\]/g,'').replace(/\t/g,'    ')}
+function editSong(id){const s=id?getSong(id):null;
+ sheet(s?'Edit song':'Add a song',`
+ <div class="two"><div><label class="f" for="fT">Title</label><input class="in" id="fT" value="${esc(s?s.title:'')}" placeholder="Leave empty to use the first line"></div>
+ <div><label class="f" for="fB">Tempo (BPM)</label><input class="in" id="fB" type="number" inputmode="numeric" min="30" max="240" value="${esc(s?s.bpm||'':'')}" placeholder="80"></div></div>
+ <label class="f" for="fA">Artist (optional)</label><input class="in" id="fA" value="${esc(s?s.artist:'')}">
+ <label class="f" for="fX">Tab or chords: paste them as plain text</label>
+ <textarea id="fX" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Paste here. Chords over lyrics and e|---0--- tab lines both work.">${esc(s?s.text:'')}</textarea>
+ <label class="file">Or open a .txt file<input type="file" id="fF" accept=".txt,text/plain"></label>
+ <button class="btn acc" id="fS">${s?'Save':'Add song'}</button>
+ ${s?'<button class="btn ghost" id="fD">Delete song</button>':''}`);
+ $('#fF').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{$('#fX').value=cleanPaste(t);if(!$('#fT').value)$('#fT').value=f.name.replace(/\.[^.]+$/,'')}).catch(()=>toast('That file could not be read'))};
+ $('#fX').addEventListener('paste',()=>setTimeout(()=>{const x=$('#fX');x.value=cleanPaste(x.value)},0));
+ $('#fS').onclick=()=>{const text=cleanPaste($('#fX').value).replace(/\s+$/,'');
+  if(!text.trim()){toast('Paste a tab or chords first');return}
+  const title=$('#fT').value.trim()||((text.split('\n').find(l=>l.trim()&&!lineClass(l))||'New song').trim().slice(0,60));
+  const bpm=Math.min(240,Math.max(30,parseInt($('#fB').value)||80));
+  if(s)Object.assign(s,{title,artist:$('#fA').value.trim(),text,bpm});
+  else{const n={id:uid(),title,artist:$('#fA').value.trim(),text,bpm,speed:3};S.songs.push(n);S.lastSong=n.id}
+  save();closeSheet();if(view==='practice'&&s&&P)practice(s.id,{start:P.start,warm:P.warm});else{home();toast(s?'Saved':'Song added')}};
+ const d=$('#fD');if(d)d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Tap again to delete for good';d.style.color='#e5484d';return}
+  S.songs=S.songs.filter(x=>x!==s);if(S.lastSong===s.id)S.lastSong=S.songs[0]?.id;save();closeSheet();home();toast('Song deleted')}}
+
+/* ---------- practice view ---------- */
+const CHORD=/^(?:[A-G](?:#|b)?(?:maj|min|m|dim|aug|sus|add|M)?\d{0,2}(?:sus\d|add\d{1,2}|b\d|#\d)*(?:\/[A-G](?:#|b)?)?|N\.?C\.?|\||-|x\d+|\(?x\d+\)?)$/;
+function lineClass(l){const t=l.trim();if(!t)return'';
+ if(/^[eBGDAEbgdae]\s?[|:]/.test(t)||/^[|\-0-9hpbr\/\\~x()]{6,}$/.test(t))return'tb';
+ if(/^\[.*\]$/.test(t)||/^(verse|chorus|bridge|intro|outro|riff|solo|pre-chorus|refrain|couplet)(\s*\d+)?\s*:?$/i.test(t))return'sec';
+ return t.split(/\s+/).every(w=>CHORD.test(w))?'ch':''}
+let P=null;
+function practice(id,opts={}){const s=getSong(id);if(!s)return home();
+ stopAll();view='practice';S.lastSong=id;save();
+ P={id,start:opts.start||opts.warmStart||Date.now(),warm:!!(opts.warmStart||opts.warm),scroll:false,pos:0,last:0,raf:0,metro:false,bpm:s.bpm||80,speed:s.speed||3};
+ app.innerHTML=`<div class="pv">
+ <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${esc(s.artist||'Tap the song to start or stop scrolling')}</span></div><button class="pill" id="pE">Edit</button></div>
+ ${P.warm?`<div class="banner glass"><i></i>Warm-up done. Now your song.</div>`:''}
+ <main class="sheet" id="sheet" style="font-size:${S.size}px" aria-label="Song">${s.text.split('\n').map(l=>`<div class="${lineClass(l)}">${esc(l)}</div>`).join('')}<div class="end">End of song. Tap Done to log it.</div></main>
+ <div class="ctl glass">
+  <div class="grp"><button class="pill on" id="pS" aria-label="Start scrolling">${I.play} Scroll</button><input type="range" id="pV" min="1" max="10" value="${P.speed}" aria-label="Scroll speed"></div>
+  <span class="sep"></span>
+  <div class="grp"><button class="pill" id="pM" aria-pressed="false">Click</button><button class="pill" id="pMm" aria-label="Slower">−</button><output id="pBpm" class="small" style="min-width:58px;text-align:center;font-weight:700">${P.bpm} BPM</output><button class="pill" id="pMp" aria-label="Faster">+</button></div>
+  <span class="sep"></span>
+  <div class="grp"><button class="pill" id="pAm" aria-label="Smaller text">A−</button><button class="pill" id="pAp" aria-label="Bigger text">A+</button></div>
+  <button class="pill" id="pD" style="background:var(--ink);color:#0b0d10">${I.check} Done</button>
+ </div></div>`;
+ const el=$('#sheet');
+ el.addEventListener('scroll',()=>{if(Math.abs(el.scrollTop-P.pos)>3)P.pos=el.scrollTop},{passive:true});
+ el.onclick=()=>setScroll(!P.scroll);
+ $('#pS').onclick=()=>setScroll(!P.scroll);
+ $('#pV').oninput=e=>{P.speed=+e.target.value;s.speed=P.speed;save()};
+ $('#pM').onclick=()=>setClick(!P.metro);
+ const bump=d=>{P.bpm=Math.min(240,Math.max(30,P.bpm+d));s.bpm=P.bpm;save();$('#pBpm').textContent=P.bpm+' BPM';if(P.metro)M.bpm=P.bpm};
+ $('#pMm').onclick=()=>bump(-5);$('#pMp').onclick=()=>bump(5);
+ const size=d=>{S.size=Math.min(40,Math.max(12,S.size+d));save();el.style.fontSize=S.size+'px'};
+ $('#pAm').onclick=()=>size(-2);$('#pAp').onclick=()=>size(2);
+ $('#pE').onclick=()=>{setScroll(false);editSong(id)};
+ $('#pB').onclick=()=>leave(false);$('#pD').onclick=()=>leave(true);
+ awake(true)}
+function setScroll(on){if(!P)return;P.scroll=on;const b=$('#pS');if(b){b.innerHTML=on?`${I.pause} Pause`:`${I.play} Scroll`;b.classList.toggle('on',!on);b.setAttribute('aria-label',on?'Pause scrolling':'Start scrolling')}
+ if(on&&!P.raf){P.last=0;const el=$('#sheet');P.pos=el.scrollTop;P.raf=requestAnimationFrame(loop)}}
+function loop(t){const el=$('#sheet');if(!P||!el||!P.scroll){if(P)P.raf=0;return}
+ const dt=P.last?Math.min(.1,(t-P.last)/1000):0;P.last=t;P.pos+=dt*P.speed*6*(S.size/20);el.scrollTop=P.pos;
+ if(el.scrollTop+el.clientHeight>=el.scrollHeight-2){P.raf=0;setScroll(false);return}
+ P.raf=requestAnimationFrame(loop)}
+function setClick(on){P.metro=on;const b=$('#pM');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(on)startMetro(P.bpm,null);else stopMetro()}
+function leave(done){const s=getSong(P.id),min=Math.round((Date.now()-P.start)/60000);
+ const logged=logIt({d:today(),song:P.id,min,warm:P.warm});
+ home();toast(logged?`Logged ${Math.max(1,min)} min${s?' of '+s.title:''}`:(done?'Under a minute, so not logged':'Back to your songs'))}
+
+/* ---------- warm-up ---------- */
+function warmMinutes(){const beats=S.warm.scales.map(id=>SCALES.find(x=>x.id===id)).filter(Boolean).reduce((a,sc)=>a+4+seqOf(sc).length*S.warm.passes,0);
+ const avg=S.warm.bpm+(S.warm.climb?(S.warm.passes-1)*2.5:0);return Math.max(1,Math.round(beats/avg))}
+function setup(){const w=S.warm;
+ const draw=()=>{sheet('Warm-up',`
+ <p class="mute small">Pick your scales. Riff plays them in this order, then opens your song.</p>
+ ${SCALES.map(sc=>`<button class="chk ${w.scales.includes(sc.id)?'on':''}" data-s="${sc.id}"><i class="box">${w.scales.includes(sc.id)?I.check:''}</i><div><b>${esc(sc.name)}</b><span>${seqOf(sc).length} notes up and down</span></div></button>`).join('')}
+ <label class="f">Rounds of each scale</label><div class="seg">${[1,2,3,4].map(n=>`<button class="pill ${w.passes===n?'on':''}" data-p="${n}">${n}</button>`).join('')}</div>
+ <label class="f">Start tempo</label><div class="seg"><span class="stepper"><button class="pill" data-b="-5" aria-label="Slower">−</button><output>${w.bpm} BPM</output><button class="pill" data-b="5" aria-label="Faster">+</button></span>
+ <button class="chk ${w.climb?'on':''}" data-c style="width:auto;margin:0"><i class="box">${w.climb?I.check:''}</i><div><b>Speed up 5 each round</b></div></button></div>
+ <p class="mute small" style="margin-top:14px">About ${warmMinutes()} min. If you hear no click on an iPhone, turn off the silent switch.</p>
+ <button class="btn acc" id="wGo">${I.play} Start warm-up</button>`);
+  ov.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const id=b.dataset.s;w.scales=w.scales.includes(id)?w.scales.filter(x=>x!==id):SCALES.map(x=>x.id).filter(x=>x===id||w.scales.includes(x));save();draw()});
+  ov.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{w.passes=+b.dataset.p;save();draw()});
+  ov.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{w.bpm=Math.min(200,Math.max(30,w.bpm+ +b.dataset.b));save();draw()});
+  ov.querySelector('[data-c]').onclick=()=>{w.climb=!w.climb;save();draw()};
+  $('#wGo').onclick=()=>{closeSheet();warmup()}};
+ draw()}
+let W=null;
+function warmup(){const list=S.warm.scales.map(id=>SCALES.find(x=>x.id===id)).filter(Boolean);
+ if(!list.length)return setup();
+ stopAll();view='warm';audio();
+ W={list,i:0,start:Date.now(),song:curSong()?.id,paused:false};
+ scaleScreen();awake(true)}
+function scaleScreen(){const sc=W.list[W.i],seq=seqOf(sc),song=getSong(W.song);
+ Object.assign(W,{seq,pass:0,note:-1,cin:0,bpm:S.warm.bpm});
+ const totalBeats=W.list.reduce((a,x)=>a+seqOf(x).length*S.warm.passes,0),doneBeats=W.list.slice(0,W.i).reduce((a,x)=>a+seqOf(x).length*S.warm.passes,0);
+ W.total=totalBeats;W.doneBefore=doneBeats;
+ app.innerHTML=`<div class="wrap wu">
+ <div class="top"><button class="pill" id="wX" aria-label="Stop warm-up">${I.back}</button><h1 style="font-size:22px">Warm-up · ${W.i+1} of ${W.list.length}</h1><button class="pill" id="wSk">Skip</button></div>
+ <div class="prog"><i id="wPr" style="width:${doneBeats/totalBeats*100}%"></i></div>
+ <section class="now glass"><div class="beat" id="wBeat" aria-live="off">·</div><div><div class="mute small">${esc(sc.name)}</div><div class="big" id="wNow">Get ready</div><div class="mute small" id="wInfo">Round 1 of ${S.warm.passes} · ${W.bpm} BPM</div></div></section>
+ <div class="tab glass" id="wTab"><div class="col lab">${[5,4,3,2,1,0].map(s=>`<span>${SN[s]}</span>`).join('')}</div>${seq.map(([s,f],i)=>`<div class="col" data-i="${i}">${[5,4,3,2,1,0].map(r=>`<span>${r===s?`<b>${f}</b>`:''}</span>`).join('')}</div>`).join('')}</div>
+ <p class="mute small" style="margin:0 4px 12px">${esc(sc.hint)}</p>
+ <div class="wctl"><div class="grp" style="display:flex;gap:8px"><button class="pill on" id="wP">${I.pause} Pause</button></div>
+  <span class="stepper"><button class="pill" id="wBm" aria-label="Slower">−</button><output id="wBpm">${W.bpm} BPM</output><button class="pill" id="wBp" aria-label="Faster">+</button></span></div>
+ <div class="next glass">${W.i+1<W.list.length?`Next: ${esc(W.list[W.i+1].name)}`:song?`Then: <b>${esc(song.title)}</b>`:'Then you are done'}</div>
+ </div>`;
+ $('#wX').onclick=()=>{const min=Math.round((Date.now()-W.start)/60000);if(min>=1)logIt({d:today(),song:null,min,warm:true,only:true});home();toast(min>=1?`Logged ${min} min of warm-up`:'Warm-up stopped')};
+ $('#wSk').onclick=()=>nextScale();
+ $('#wP').onclick=()=>{W.paused=!W.paused;const b=$('#wP');if(W.paused){stopMetro();b.innerHTML=`${I.play} Resume`;b.classList.remove('on')}else{W.cin=0;b.innerHTML=`${I.pause} Pause`;b.classList.add('on');startMetro(W.bpm,beat)}};
+ const bump=d=>{W.bpm=Math.min(240,Math.max(30,W.bpm+d));M.bpm=W.bpm;paintInfo()};
+ $('#wBm').onclick=()=>bump(-5);$('#wBp').onclick=()=>bump(5);
+ W.paused=false;startMetro(W.bpm,beat)}
+function paintInfo(){const a=$('#wInfo');if(a)a.textContent=`Round ${W.pass+1} of ${S.warm.passes} · ${W.bpm} BPM`;const o=$('#wBpm');if(o)o.textContent=W.bpm+' BPM'}
+function flash(txt){const b=$('#wBeat');if(!b)return;b.textContent=txt;b.classList.add('flash');setTimeout(()=>b.classList.remove('flash'),90)}
+function beat(){if(view!=='warm'||!W)return;
+ if(W.cin<4){W.cin++;flash(W.cin);const n=$('#wNow');if(n)n.textContent=W.cin<4?'Count in…':'Go';return}
+ W.note++;
+ if(W.note>=W.seq.length){W.note=0;W.pass++;
+  if(W.pass>=S.warm.passes){nextScale();return}
+  if(S.warm.climb){W.bpm=Math.min(240,W.bpm+5);M.bpm=W.bpm}
+  document.querySelectorAll('.col.done').forEach(c=>c.classList.remove('done'));paintInfo()}
+ const [s,f]=W.seq[W.note],cols=document.querySelectorAll('.col[data-i]'),tab=$('#wTab');
+ cols.forEach((c,i)=>{c.classList.toggle('on',i===W.note);c.classList.toggle('done',i<W.note)});
+ const c=cols[W.note];if(c&&tab)tab.scrollTo({left:c.offsetLeft-tab.clientWidth/2+c.offsetWidth/2,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+ flash(f);const n=$('#wNow');if(n)n.textContent=`${SN[s]===('e')?'High e':SN[s]} string · fret ${f}`;
+ const pr=$('#wPr');if(pr)pr.style.width=((W.doneBefore+W.pass*W.seq.length+W.note+1)/W.total*100)+'%'}
+function nextScale(){stopMetro();W.i++;if(W.i<W.list.length)scaleScreen();else finishWarm()}
+function finishWarm(){const song=getSong(W.song),min=Math.max(1,Math.round((Date.now()-W.start)/60000));
+ if(!song){logIt({d:today(),song:null,min,warm:true,only:true});home();toast(`Warm-up done, ${min} min logged. Add a song next.`);return}
+ let n=3;
+ app.innerHTML=`<div class="wrap"><section class="finish glass"><h2>Warm-up done</h2><p class="mute">${min} min. Next: <b>${esc(song.title)}</b></p><div class="n" id="fN">${n}</div><button class="btn acc" id="fGo">${I.play} Play it now</button><button class="btn ghost" id="fHome" style="margin-top:10px">Not now</button></section></div>`;
+ const start=W.start,go=()=>{clearInterval(W.t);practice(song.id,{warmStart:start})};
+ W.t=setInterval(()=>{n--;const e=$('#fN');if(e)e.textContent=n;if(n<=0)go()},1000);
+ $('#fGo').onclick=go;
+ $('#fHome').onclick=()=>{clearInterval(W.t);logIt({d:today(),song:null,min,warm:true,only:true});home();toast(`Logged ${min} min of warm-up`)}}
+
+function stopAll(){stopMetro();if(P){P.scroll=false;P=null}if(W&&W.t)clearInterval(W.t);awake(false)}
+
+/* ---------- backup ---------- */
+function backup(){const data=JSON.stringify({songs:S.songs,log:S.log,warm:S.warm,size:S.size});
+ sheet('Back up or restore',`
+ <p class="mute small">Your songs live only in this browser. Copy this backup into a note now and then, so a cleared browser never costs you your tabs.</p>
+ <button class="btn" id="bC">Copy my backup</button>
+ <label class="f" for="bR">Restore: paste a backup here</label><textarea id="bR" style="min-height:120px" spellcheck="false"></textarea>
+ <button class="btn ghost" id="bGo">Restore this backup</button>`);
+ $('#bC').onclick=()=>{try{navigator.clipboard.writeText(data).then(()=>toast('Backup copied'),()=>{$('#bR').value=data;toast('Copy blocked here, so it is in the box below')})}catch(e){$('#bR').value=data}};
+ $('#bGo').onclick=()=>{try{const d=JSON.parse($('#bR').value);if(!Array.isArray(d.songs))throw 0;S=Object.assign(fresh(),d,{warm:Object.assign(fresh().warm,d.warm||{})});save();closeSheet();home();toast(`Restored ${S.songs.length} songs`)}catch(e){toast('That is not a Riff backup')}}}
+
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(view==='practice'||view==='warm'))awake(true)});
+home();
+}
+</script></body></html>

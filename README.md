@@ -1,0 +1,19 @@
+# Riff
+
+A personal guitar practice web app: keep the tabs and chords of songs you like, warm up with scales, then play a song.
+
+**Version:** alpha 0.1
+
+## What it does
+- **Songs:** paste tabs or chords as plain text, or open a .txt file. Chords, tab lines and section headers get their own colours.
+- **Practice view:** big readable text, tap the song to start or stop auto-scroll, speed slider, click track with tempo, text size.
+- **Warm-up:** pick scales (finger warm-up 1-2-3-4, E minor pentatonic, A minor pentatonic, C major, G major). The note to play lights up in time with the click, with a 4-beat count-in and an optional +5 BPM each round. Then it opens your song.
+- **Log:** week strip, streak and minutes. Leaving a song after a minute or more logs it on its own.
+- **Backup:** copy your songs as text and paste them back to restore.
+
+## Privacy
+Everything stays in the browser on your device (localStorage). No account, no tracking, no server.
+Only a self-written demo song is included. Bring your own tabs.
+
+## Tech
+One HTML file, no libraries, no build step. Click track uses the Web Audio API. Screen stays awake with the Wake Lock API where the browser allows it.
