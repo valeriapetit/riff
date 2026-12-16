@@ -4,11 +4,15 @@ A personal guitar practice web app: keep the tabs and chords of songs you like, 
 
 **Version:** alpha 0.2
 
+**Open it:** https://valeriapetit.github.io/riff/
+
 ## What it does
 - **Songs:** paste tabs or chords as plain text, or open a .txt file. Chords, tab lines and section headers get their own colours.
 - **Practice view:** big readable text, tap the song to start or stop auto-scroll, speed slider, click track with tempo, text size.
 - **Warm-up:** pick scales (finger warm-up 1-2-3-4, E minor pentatonic, A minor pentatonic, C major, G major). The note to play lights up in time with the click, with a 4-beat count-in and an optional +5 BPM each round. Then it opens your song.
 - **Log:** week strip, streak and minutes. Leaving a song after a minute or more logs it on its own.
+- **My playlist:** put songs in order and Play all, song to song.
+- **Tuner:** tap a string to hear its note, or let Riff listen through the microphone.
 - **Backup:** copy your songs as text and paste them back to restore.
 
 ## Privacy

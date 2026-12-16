@@ -1,6 +1,6 @@
 # Riff backlog (Jira space RIFF)
 
-Tickets live at trajet-alpha.atlassian.net, space RIFF. This list mirrors them.
+Tickets live in the Jira space RIFF. This list mirrors them.
 
 - **RIFF-1** (Bug): Test on a real iPad: metronome click sound
 - **RIFF-2** (Bug): Test on a real iPad: screen stays awake

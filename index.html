@@ -447,7 +447,7 @@ function tuner(){stopMetro();
     const ok=Math.abs(cents)<=5;nd.classList.toggle('ok',ok);nd.style.left=(50+Math.max(-50,Math.min(50,cents)))+'%';
     r.textContent=`${NOTE[((near%12)+12)%12]} · ${ok?'in tune':cents<0?Math.abs(cents)+' cents flat, tighten':cents+' cents sharp, loosen'} · closest string: ${STR[bi][0]}`};
    TU.raf=requestAnimationFrame(loop)}
-  catch(e){closeTuner();msg.textContent='The microphone is blocked in this preview. Listening will work once Riff has its own web address. The string tones above work now.'}}}
+  catch(e){closeTuner();msg.textContent=/github\.io$/.test(location.hostname)?'Riff could not use the microphone. In Settings, find Safari, then Microphone, and choose Ask or Allow. The string tones above work any time.':'The microphone is blocked in this preview. Listening will work once Riff has its own web address. The string tones above work now.'}}}
 
 /* ---------- backup ---------- */
 function backup(){const data=JSON.stringify({songs:S.songs,log:S.log,warm:S.warm,size:S.size});
