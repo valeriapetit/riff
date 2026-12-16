@@ -238,7 +238,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 0.2</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 0.3</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -454,10 +454,12 @@ function backup(){const data=JSON.stringify({songs:S.songs,log:S.log,warm:S.warm
  sheet('Back up or restore',`
  <p class="mute small">Your songs live only in this browser. Copy this backup into a note now and then, so a cleared browser never costs you your tabs.</p>
  <button class="btn" id="bC">Copy my backup</button>
- <label class="f" for="bR">Restore: paste a backup here</label><textarea id="bR" style="min-height:120px" spellcheck="false"></textarea>
- <button class="btn ghost" id="bGo">Restore this backup</button>`);
+ <label class="f" for="bR">Restore a backup, or add a song pack: paste it here</label><textarea id="bR" style="min-height:120px" spellcheck="false"></textarea>
+ <button class="btn ghost" id="bGo">Restore or add</button>`);
  $('#bC').onclick=()=>{try{navigator.clipboard.writeText(data).then(()=>toast('Backup copied'),()=>{$('#bR').value=data;toast('Copy blocked here, so it is in the box below')})}catch(e){$('#bR').value=data}};
- $('#bGo').onclick=()=>{try{const d=JSON.parse($('#bR').value);if(!Array.isArray(d.songs))throw 0;S=Object.assign(fresh(),d,{warm:Object.assign(fresh().warm,d.warm||{})});save();closeSheet();home();toast(`Restored ${S.songs.length} songs`)}catch(e){toast('That is not a Riff backup')}}}
+ $('#bGo').onclick=()=>{try{const d=JSON.parse($('#bR').value);if(!Array.isArray(d.songs))throw 0;
+  if(d.riff==='songs'){const have=new Set(S.songs.map(x=>x.id));let n=0;d.songs.forEach(x=>{if(x&&x.id&&typeof x.text==='string'&&!have.has(x.id)){S.songs.push({id:String(x.id),title:String(x.title||'Song').slice(0,80),artist:String(x.artist||'').slice(0,80),text:x.text,bpm:Math.min(240,Math.max(30,parseInt(x.bpm)||80)),speed:3});n++}});save();closeSheet();home();toast(n?`Added ${n} songs`:'Those songs are already here');return}
+  S=Object.assign(fresh(),d,{warm:Object.assign(fresh().warm,d.warm||{})});save();closeSheet();home();toast(`Restored ${S.songs.length} songs`)}catch(e){toast('That is not a Riff backup')}}}
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(view==='practice'||view==='warm'))awake(true)});
 home();
