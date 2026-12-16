@@ -18,3 +18,4 @@ Tickets live at trajet-alpha.atlassian.net, space RIFF. This list mirrors them.
 - **RIFF-14** (Roadmap): Find tabs button per song (opens a web search, no scraping)
 - **RIFF-15** (Roadmap): Hear the amp's aux out on iPad or iPhone
 - **RIFF-16** (Roadmap): Songs without the main guitar (backing tracks)
+- **RIFF-17** (Roadmap): Small preamp with basic effects and style presets (needs the USB-C adapter)
