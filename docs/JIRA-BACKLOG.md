@@ -1,14 +1,20 @@
-# Riff backlog (from alpha 0.1)
+# Riff backlog (Jira space RIFF)
 
-Ready to load into the Riff Jira space once it exists. Statuses to match Trajet: "bug - WIP", "feature request - WIP", "Bug - Done", "feature request - done".
+Tickets live at trajet-alpha.atlassian.net, space RIFF. This list mirrors them.
 
-1. **Test on a real iPad: click sound** (bug check). Does the metronome click play? If not, check the silent switch / volume.
-2. **Test on a real iPad: screen stays awake** (bug check). During warm-up and practice, does the screen stay on?
-3. **Put Riff on the iPad home screen** (feature). Publish with GitHub Pages so it opens full screen from an icon and keeps songs between visits.
-4. **Add-to-home-screen instructions** (feature). Short iPhone + iPad steps at the bottom of the app, like the other apps.
-5. **Quebec French version** (feature). Same "tu" choice as the other apps once decided.
-6. **Transpose and capo** (feature). Shift chords up or down a step.
-7. **Loop a section** (feature). Repeat one riff or chorus while practising.
-8. **More warm-ups** (feature). More scale positions and chord-change drills.
-9. **Edit order of songs / favourites** (feature). Keep the songs you are learning at the top.
-10. **Private report form** (feature). No-login form like Trajet's, if Riff is ever shared.
+- **RIFF-1** (Bug): Test on a real iPad: metronome click sound
+- **RIFF-2** (Bug): Test on a real iPad: screen stays awake
+- **RIFF-3** (Feature): Put Riff on the iPad home screen (its own web address)
+- **RIFF-4** (Feature): Add-to-home-screen instructions (iPhone and iPad)
+- **RIFF-5** (Feature): Quebec French version
+- **RIFF-6** (Feature): Transpose and capo
+- **RIFF-7** (Feature): Loop one section of a song
+- **RIFF-8** (Feature): More warm-ups
+- **RIFF-9** (Feature): Private report form (only if shared)
+- **RIFF-10** (Feature): My playlist with Play all (done in alpha 0.2)
+- **RIFF-11** (Feature): Tuner: reference tones now, microphone once Riff has its own address (alpha 0.2)
+- **RIFF-12** (Roadmap): Play-along note lane mode (our own design)
+- **RIFF-13** (Roadmap): Import song names from a Spotify playlist
+- **RIFF-14** (Roadmap): Find tabs button per song (opens a web search, no scraping)
+- **RIFF-15** (Roadmap): Hear the amp's aux out on iPad or iPhone
+- **RIFF-16** (Roadmap): Songs without the main guitar (backing tracks)

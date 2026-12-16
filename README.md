@@ -2,7 +2,7 @@
 
 A personal guitar practice web app: keep the tabs and chords of songs you like, warm up with scales, then play a song.
 
-**Version:** alpha 0.1
+**Version:** alpha 0.2
 
 ## What it does
 - **Songs:** paste tabs or chords as plain text, or open a .txt file. Chords, tab lines and section headers get their own colours.

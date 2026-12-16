@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Riff</title>
-<meta name="claude:search" content="A tablet-first guitar practice app prototype. You paste the tabs or chords of songs you like, warm up with scales shown as tab with the current note lit in time with a metronome, then flow straight into a song with adjustable auto-scroll and a click track. Dark frosted-glass look with a week strip of practice days; like a tab reader, scale trainer or practice journal.">
+<meta name="claude:search" content="A tablet-first guitar practice app prototype. You keep a playlist of songs you can play with their pasted tabs or chords, tune with reference tones, warm up with scales shown as tab with the current note lit in time with a metronome, then flow straight into a song with adjustable auto-scroll and a click track. Dark frosted-glass look with a week strip of practice days; like a tab reader, scale trainer or practice journal.">
 <style>
 :root{color-scheme:dark;--bg:#07090c;--card:rgba(26,28,34,.62);--solid:#16191e;--ink:#f5f5f7;--mute:rgba(235,235,245,.64);--line:rgba(255,255,255,.13);--acc:#ff7a59;--accInk:#1d0b05;--chord:#ffb39c;--go:#30d158;--lock:#30a46c;--glass:blur(26px) saturate(185%);--rim:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(255,255,255,.04);--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 *{box-sizing:border-box;min-width:0}
@@ -49,6 +49,17 @@ svg{display:block}
 .song span{font-size:13px;color:var(--mute)}
 .song .go{margin-left:auto;flex:none;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center}
 .add{border:1.5px dashed var(--line);border-radius:24px;color:var(--mute);font-weight:600;min-height:72px}
+.plh{display:flex;align-items:center;gap:8px;margin:22px 4px 8px}.plh h3{flex:1;margin:0;font-size:17px;font-weight:700;color:var(--ink)}
+.mv{margin-left:auto;display:flex;gap:6px;flex:none}
+.tuner{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:6px 0 14px}
+.tuner button{min-height:64px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid var(--line);font:700 22px/1 var(--mono)}
+.tuner button.on{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.tuner button small{display:block;font:500 11px/1.2 system-ui,sans-serif;opacity:.7;margin-top:4px}
+.meter{position:relative;height:54px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid var(--line);margin:10px 0 6px;overflow:hidden}
+.meter::before{content:"";position:absolute;left:50%;top:8px;bottom:8px;width:2px;background:var(--go);transform:translateX(-50%)}
+.meter i{position:absolute;top:10px;bottom:10px;width:6px;border-radius:3px;background:var(--acc);left:50%;transform:translateX(-50%);transition:left .12s}
+.meter i.ok{background:var(--go)}
+.reading{text-align:center;font-size:20px;font-weight:700;min-height:1.5em}
 .foot{margin-top:26px;text-align:center;font-size:13px;color:var(--mute)}
 .foot svg{display:inline-block;vertical-align:-2px;margin-right:4px}
 /* sheet overlay */
@@ -184,7 +195,7 @@ const SCALES=[
 const seqOf=sc=>sc.notes.concat(sc.notes.slice(0,-1).reverse());
 
 const K='riff.v1';
-function fresh(){return{songs:[DEMO],log:[],lastSong:'demo',size:20,warm:{scales:['spider','amPent'],passes:2,bpm:60,climb:true}}}
+function fresh(){return{songs:[DEMO],log:[],lastSong:'demo',thenAll:false,size:20,warm:{scales:['spider','amPent'],passes:2,bpm:60,climb:true}}}
 let S=fresh();
 try{const s=JSON.parse(localStorage.getItem(K));if(s&&Array.isArray(s.songs))S=Object.assign(fresh(),s,{warm:Object.assign(fresh().warm,s.warm||{})})}catch(e){}
 function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
@@ -221,31 +232,37 @@ function lastPlayed(id){const e=[...S.log].reverse().find(x=>x.song===id);if(!e)
 function logIt(entry){if(entry.min<1&&!entry.warm)return false;S.log.push(entry);if(S.log.length>2000)S.log=S.log.slice(-2000);save();return true}
 
 /* ---------- home ---------- */
-let view='home';
-function home(){stopAll();view='home';
+let view='home',arranging=false;
+function home(){stopAll();closeTuner();view='home';
  const t=today(),days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return{k:key(d),l:'SMTWTFS'[d.getDay()]}});
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 0.1</small></h1><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 0.2</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
   <div class="week">${days.map(x=>`<div><span>${x.l}</span><i class="${didOn(x.k)?'on':''} ${x.k===t?'today':''}" title="${x.k}"></i></div>`).join('')}</div>
-  ${S.songs.length?`<div class="pick"><span class="mute">Then play</span><select id="pick" aria-label="Song to play after the warm-up">${S.songs.map(s=>`<option value="${esc(s.id)}" ${s===song?'selected':''}>${esc(s.title)}</option>`).join('')}</select></div>`:''}
+  ${S.songs.length?`<div class="pick"><span class="mute">Then play</span><select id="pick" aria-label="What to play after the warm-up">${S.songs.length>1?`<option value="__all" ${S.thenAll?'selected':''}>My whole playlist</option>`:''}${S.songs.map(s=>`<option value="${esc(s.id)}" ${!S.thenAll&&s===song?'selected':''}>${esc(s.title)}</option>`).join('')}</select></div>`:''}
   <button class="btn acc" id="go">${I.play} Warm up, then play</button>
   <div class="row2"><span class="mute small">${S.warm.scales.length} scale${S.warm.scales.length===1?'':'s'} · about ${est} min</span><button class="link" id="setup">Change warm-up</button></div>
  </section>
- <h3>Your songs</h3>
- <div class="songs">${S.songs.map(s=>`<button class="song glass" data-id="${esc(s.id)}"><div><b>${esc(s.title)}</b><span>${esc(s.artist?s.artist+' · ':'')}${lastPlayed(s.id)}</span></div><i class="go">${I.play}</i></button>`).join('')}
-  <button class="add" id="add">+ Add a song</button></div>
+ <div class="plh"><h3>My playlist</h3>${S.songs.length>1?`<button class="link" id="arr">${arranging?'Done':'Arrange'}</button>${arranging?'':`<button class="pill on" id="all">${I.play} Play all</button>`}`:''}</div>
+ <div class="songs">${S.songs.map((s,i)=>arranging?`<div class="song glass"><div><b>${i+1}. ${esc(s.title)}</b><span>${esc(s.artist||'')}</span></div><span class="mv"><button class="pill" data-up="${i}" aria-label="Move up" ${i===0?'disabled':''}>↑</button><button class="pill" data-dn="${i}" aria-label="Move down" ${i===S.songs.length-1?'disabled':''}>↓</button></span></div>`:`<button class="song glass" data-id="${esc(s.id)}"><div><b>${esc(s.title)}</b><span>${esc(s.artist?s.artist+' · ':'')}${lastPlayed(s.id)}</span></div><i class="go">${I.play}</i></button>`).join('')}
+  ${arranging?'':'<button class="add" id="add">+ Add a song</button>'}</div>
  <div class="foot">${I.lock}Private: everything stays on this device. No account, no tracking.<br><button class="link small" id="bk">Back up or restore my songs</button></div>
  </div>`;
- app.querySelectorAll('.song').forEach(b=>b.onclick=()=>practice(b.dataset.id));
- $('#add').onclick=$('#addTop').onclick=()=>editSong();
+ app.querySelectorAll('button.song').forEach(b=>b.onclick=()=>practice(b.dataset.id));
+ $('#addTop').onclick=()=>editSong();if($('#add'))$('#add').onclick=()=>editSong();
+ $('#tuneTop').onclick=tuner;
+ const ar=$('#arr');if(ar)ar.onclick=()=>{arranging=!arranging;home()};
+ const al=$('#all');if(al)al.onclick=()=>practice(S.songs[0].id);
+ const mv=(i,j)=>{const a=S.songs;[a[i],a[j]]=[a[j],a[i]];save();home()};
+ app.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>mv(+b.dataset.up,+b.dataset.up-1));
+ app.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>mv(+b.dataset.dn,+b.dataset.dn+1));
  $('#setup').onclick=setup;
  $('#bk').onclick=backup;
- const p=$('#pick');if(p)p.onchange=()=>{S.lastSong=p.value;save()};
+ const p=$('#pick');if(p)p.onchange=()=>{if(p.value==='__all')S.thenAll=true;else{S.thenAll=false;S.lastSong=p.value}save()};
  $('#go').onclick=()=>{if(!S.songs.length&&!S.warm.scales.length)return editSong();warmup()};
  scrollTo(0,0)}
 
@@ -281,19 +298,20 @@ function lineClass(l){const t=l.trim();if(!t)return'';
  return t.split(/\s+/).every(w=>CHORD.test(w))?'ch':''}
 let P=null;
 function practice(id,opts={}){const s=getSong(id);if(!s)return home();
+ const idx=S.songs.indexOf(s),nxt=S.songs[idx+1];
  stopAll();view='practice';S.lastSong=id;save();
  P={id,start:opts.start||opts.warmStart||Date.now(),warm:!!(opts.warmStart||opts.warm),scroll:false,pos:0,last:0,raf:0,metro:false,bpm:s.bpm||80,speed:s.speed||3};
  app.innerHTML=`<div class="pv">
- <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${esc(s.artist||'Tap the song to start or stop scrolling')}</span></div><button class="pill" id="pE">Edit</button></div>
+ <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${idx+1} of ${S.songs.length}${s.artist?' · '+esc(s.artist):' · tap the song to scroll'}</span></div><button class="pill" id="pE">Edit</button></div>
  ${P.warm?`<div class="banner glass"><i></i>Warm-up done. Now your song.</div>`:''}
- <main class="sheet" id="sheet" style="font-size:${S.size}px" aria-label="Song">${s.text.split('\n').map(l=>`<div class="${lineClass(l)}">${esc(l)}</div>`).join('')}<div class="end">End of song. Tap Done to log it.</div></main>
+ <main class="sheet" id="sheet" style="font-size:${S.size}px" aria-label="Song">${s.text.split('\n').map(l=>`<div class="${lineClass(l)}">${esc(l)}</div>`).join('')}<div class="end">End of song.${nxt?'':' Tap Done to log it.'}</div>${nxt?`<button class="btn" id="pN2" style="max-width:420px;margin:14px auto 0;font-family:system-ui,sans-serif">Next: ${esc(nxt.title)}</button>`:''}</main>
  <div class="ctl glass">
   <div class="grp"><button class="pill on" id="pS" aria-label="Start scrolling">${I.play} Scroll</button><input type="range" id="pV" min="1" max="10" value="${P.speed}" aria-label="Scroll speed"></div>
   <span class="sep"></span>
   <div class="grp"><button class="pill" id="pM" aria-pressed="false">Click</button><button class="pill" id="pMm" aria-label="Slower">−</button><output id="pBpm" class="small" style="min-width:58px;text-align:center;font-weight:700">${P.bpm} BPM</output><button class="pill" id="pMp" aria-label="Faster">+</button></div>
   <span class="sep"></span>
   <div class="grp"><button class="pill" id="pAm" aria-label="Smaller text">A−</button><button class="pill" id="pAp" aria-label="Bigger text">A+</button></div>
-  <button class="pill" id="pD" style="background:var(--ink);color:#0b0d10">${I.check} Done</button>
+  ${nxt?'<button class="pill" id="pN">Next song</button>':''}<button class="pill" id="pD" style="background:var(--ink);color:#0b0d10">${I.check} Done</button>
  </div></div>`;
  const el=$('#sheet');
  el.addEventListener('scroll',()=>{if(Math.abs(el.scrollTop-P.pos)>3)P.pos=el.scrollTop},{passive:true});
@@ -307,6 +325,7 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  $('#pAm').onclick=()=>size(-2);$('#pAp').onclick=()=>size(2);
  $('#pE').onclick=()=>{setScroll(false);editSong(id)};
  $('#pB').onclick=()=>leave(false);$('#pD').onclick=()=>leave(true);
+ if(nxt){const go=e=>{e.stopPropagation();leave(true,nxt.id)};$('#pN').onclick=go;$('#pN2').onclick=go}
  awake(true)}
 function setScroll(on){if(!P)return;P.scroll=on;const b=$('#pS');if(b){b.innerHTML=on?`${I.pause} Pause`:`${I.play} Scroll`;b.classList.toggle('on',!on);b.setAttribute('aria-label',on?'Pause scrolling':'Start scrolling')}
  if(on&&!P.raf){P.last=0;const el=$('#sheet');P.pos=el.scrollTop;P.raf=requestAnimationFrame(loop)}}
@@ -315,8 +334,9 @@ function loop(t){const el=$('#sheet');if(!P||!el||!P.scroll){if(P)P.raf=0;return
  if(el.scrollTop+el.clientHeight>=el.scrollHeight-2){P.raf=0;setScroll(false);return}
  P.raf=requestAnimationFrame(loop)}
 function setClick(on){P.metro=on;const b=$('#pM');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(on)startMetro(P.bpm,null);else stopMetro()}
-function leave(done){const s=getSong(P.id),min=Math.round((Date.now()-P.start)/60000);
+function leave(done,nextId){const s=getSong(P.id),min=Math.round((Date.now()-P.start)/60000);
  const logged=logIt({d:today(),song:P.id,min,warm:P.warm});
+ if(nextId){practice(nextId);if(logged)toast(`Logged ${Math.max(1,min)} min of ${s?s.title:'that song'}`);return}
  home();toast(logged?`Logged ${Math.max(1,min)} min${s?' of '+s.title:''}`:(done?'Under a minute, so not logged':'Back to your songs'))}
 
 /* ---------- warm-up ---------- */
@@ -341,7 +361,7 @@ let W=null;
 function warmup(){const list=S.warm.scales.map(id=>SCALES.find(x=>x.id===id)).filter(Boolean);
  if(!list.length)return setup();
  stopAll();view='warm';audio();
- W={list,i:0,start:Date.now(),song:curSong()?.id,paused:false};
+ W={list,i:0,start:Date.now(),song:(S.thenAll&&S.songs[0]?S.songs[0]:curSong())?.id,paused:false};
  scaleScreen();awake(true)}
 function scaleScreen(){const sc=W.list[W.i],seq=seqOf(sc),song=getSong(W.song);
  Object.assign(W,{seq,pass:0,note:-1,cin:0,bpm:S.warm.bpm});
@@ -355,7 +375,7 @@ function scaleScreen(){const sc=W.list[W.i],seq=seqOf(sc),song=getSong(W.song);
  <p class="mute small" style="margin:0 4px 12px">${esc(sc.hint)}</p>
  <div class="wctl"><div class="grp" style="display:flex;gap:8px"><button class="pill on" id="wP">${I.pause} Pause</button></div>
   <span class="stepper"><button class="pill" id="wBm" aria-label="Slower">−</button><output id="wBpm">${W.bpm} BPM</output><button class="pill" id="wBp" aria-label="Faster">+</button></span></div>
- <div class="next glass">${W.i+1<W.list.length?`Next: ${esc(W.list[W.i+1].name)}`:song?`Then: <b>${esc(song.title)}</b>`:'Then you are done'}</div>
+ <div class="next glass">${W.i+1<W.list.length?`Next: ${esc(W.list[W.i+1].name)}`:song?`Then: <b>${S.thenAll?'your playlist, starting with ':''}${esc(song.title)}</b>`:'Then you are done'}</div>
  </div>`;
  $('#wX').onclick=()=>{const min=Math.round((Date.now()-W.start)/60000);if(min>=1)logIt({d:today(),song:null,min,warm:true,only:true});home();toast(min>=1?`Logged ${min} min of warm-up`:'Warm-up stopped')};
  $('#wSk').onclick=()=>nextScale();
@@ -388,6 +408,46 @@ function finishWarm(){const song=getSong(W.song),min=Math.max(1,Math.round((Date
  $('#fHome').onclick=()=>{clearInterval(W.t);logIt({d:today(),song:null,min,warm:true,only:true});home();toast(`Logged ${min} min of warm-up`)}}
 
 function stopAll(){stopMetro();if(P){P.scroll=false;P=null}if(W&&W.t)clearInterval(W.t);awake(false)}
+
+/* ---------- tuner ---------- */
+const STR=[['E',82.41,'low'],['A',110],['D',146.83],['G',196],['B',246.94],['e',329.63,'high']];
+const NOTE=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function pluck(f){audio();if(!ac)return;const t=ac.currentTime,o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),lp=ac.createBiquadFilter();
+ o.type='sawtooth';o2.type='triangle';o.frequency.value=f;o2.frequency.value=f*2;lp.type='lowpass';lp.frequency.setValueAtTime(f*8,t);lp.frequency.exponentialRampToValueAtTime(f*2,t+1.5);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+2.6);
+ o.connect(lp);o2.connect(lp);lp.connect(g);g.connect(ac.destination);o.start(t);o2.start(t);o.stop(t+2.7);o2.stop(t+2.7)}
+function detectPitch(buf,sr){let rms=0;for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i];if(Math.sqrt(rms/buf.length)<.01)return -1;
+ let r1=0,r2=buf.length-1;const th=.2;for(let i=0;i<buf.length/2;i++)if(Math.abs(buf[i])<th){r1=i;break}
+ for(let i=1;i<buf.length/2;i++)if(Math.abs(buf[buf.length-i])<th){r2=buf.length-i;break}
+ const b=buf.slice(r1,r2),n=b.length,c=new Float32Array(n);
+ for(let i=0;i<n;i++){let sum=0;for(let j=0;j<n-i;j++)sum+=b[j]*b[j+i];c[i]=sum}
+ let d=0;while(d<n-1&&c[d]>c[d+1])d++;let mx=-1,mp=-1;for(let i=d;i<n;i++)if(c[i]>mx){mx=c[i];mp=i}
+ if(mp<1||mp>=n-1)return -1;let T=mp;const x1=c[T-1],x2=c[T],x3=c[T+1],a=(x1+x3-2*x2)/2,bb=(x3-x1)/2;if(a)T-=bb/(2*a);return sr/T}
+const TU={stream:null,raf:0,last:0};
+function closeTuner(){if(TU.raf)cancelAnimationFrame(TU.raf);TU.raf=0;if(TU.stream){TU.stream.getTracks().forEach(t=>t.stop());TU.stream=null}}
+function tuner(){stopMetro();
+ sheet('Tune',`<p class="mute small">Tap a string to hear its note, then tune until yours sounds the same. Standard tuning, low to high.</p>
+ <div class="tuner">${STR.map(([n,f,l],i)=>`<button data-t="${i}" aria-label="Play ${l?l+' ':''}${n} string">${n}<small>${l||Math.round(f)+' Hz'}</small></button>`).join('')}</div>
+ <button class="btn ghost" id="tL">Listen with the microphone</button>
+ <div id="tOut" hidden><div class="meter"><i id="tNeedle"></i></div><div class="reading" id="tRead">Play one string</div><p class="mute small" style="text-align:center">Centre line means in tune.</p></div>
+ <p class="mute small" id="tMsg"></p>`);
+ const x=ov.querySelector('[data-x]'),sc=ov.querySelector('.scrim');x.onclick=sc.onclick=()=>{closeTuner();closeSheet()};
+ ov.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ov.querySelectorAll('[data-t]').forEach(z=>z.classList.toggle('on',z===b));pluck(STR[+b.dataset.t][1])});
+ $('#tL').onclick=async()=>{const msg=$('#tMsg');
+  if(TU.stream){closeTuner();$('#tL').textContent='Listen with the microphone';$('#tOut').hidden=true;return}
+  try{audio();if(!ac||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no');
+   TU.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+   const src=ac.createMediaStreamSource(TU.stream),an=ac.createAnalyser();an.fftSize=4096;src.connect(an);const buf=new Float32Array(an.fftSize);
+   $('#tOut').hidden=false;$('#tL').textContent='Stop listening';msg.textContent='';
+   const loop=t=>{if(!TU.stream)return;TU.raf=requestAnimationFrame(loop);if(t-TU.last<90)return;TU.last=t;
+    an.getFloatTimeDomainData(buf);const f=detectPitch(buf,ac.sampleRate),r=$('#tRead'),nd=$('#tNeedle');if(!r)return closeTuner();
+    if(f<60||f>1200){return}
+    const midi=69+12*Math.log2(f/440),near=Math.round(midi),cents=Math.round((midi-near)*100);
+    let bi=0,bd=1e9;STR.forEach(([n,sf],i)=>{const dd=Math.abs(Math.log2(f/sf));if(dd<bd){bd=dd;bi=i}});
+    const ok=Math.abs(cents)<=5;nd.classList.toggle('ok',ok);nd.style.left=(50+Math.max(-50,Math.min(50,cents)))+'%';
+    r.textContent=`${NOTE[((near%12)+12)%12]} · ${ok?'in tune':cents<0?Math.abs(cents)+' cents flat, tighten':cents+' cents sharp, loosen'} · closest string: ${STR[bi][0]}`};
+   TU.raf=requestAnimationFrame(loop)}
+  catch(e){closeTuner();msg.textContent='The microphone is blocked in this preview. Listening will work once Riff has its own web address. The string tones above work now.'}}}
 
 /* ---------- backup ---------- */
 function backup(){const data=JSON.stringify({songs:S.songs,log:S.log,warm:S.warm,size:S.size});
