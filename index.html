@@ -258,7 +258,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 1.1</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 1.2</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -414,7 +414,7 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  $('#pB').onclick=()=>leave(false);$('#pD').onclick=()=>leave(true);
  if(nxt){const go=e=>{e.stopPropagation();leave(true,nxt.id)};$('#pN').onclick=go;$('#pN2').onclick=go}
  $('#pC').onclick=()=>cueSheet(s);if(s.cues&&s.cues.length)cueShow(s);
- if(spId(s.spotify)){if(spSignedIn())rpMount(spId(s.spotify));else{spMount(spId(s.spotify));const x=document.createElement('button');x.className='spx';x.textContent='Only a preview? Sign in to Spotify for the full song';x.onclick=e=>{e.stopPropagation();spSheet()};$('#sp').after(x)}}
+ if(spId(s.spotify)){if(spSignedIn())rpMount(spId(s.spotify));else{spMount(spId(s.spotify));const x=document.createElement('button');x.className='spx';x.textContent='Sign in to Spotify on this '+devName()+' to play full songs and pick your iPad or iPhone';x.onclick=e=>{e.stopPropagation();spSheet()};$('#sp').after(x)}}
  if(ytId(s.lesson)){ytWire(s);$('#ytW').onclick=()=>lessonBuild(id);
   $('#ytS').onclick=()=>{const t=ytTime();if(t==null)return toast('Play the lesson first, then tap Stamp line');const d=el.querySelector('.cur');if(!d)return toast('Tap a line first');const i=+d.dataset.l;
    s.text=stampText(s.text,i,t);save();const l=s.text.split('\n')[i];d.innerHTML=lineHTML(l);d.className=(lineClass(l)+' cur').trim();toast('Stamped '+fmtS(t).slice(1,-1)+'. Tap the time to jump back.')}}
@@ -462,15 +462,24 @@ async function spCall(m,path,body){const t=await spToken();if(!t)throw{status:40
  const r=await fetch('https://api.spotify.com/v1'+path,{method:m,headers:Object.assign({Authorization:'Bearer '+t},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined});
  if(r.status===204||r.status===202)return null;const d=await r.json().catch(()=>null);if(!r.ok)throw{status:r.status,msg:d&&d.error&&(d.error.message||d.error.reason)||''};return d}
 function spSignOut(){['access','refresh','exp','ver','st'].forEach(k=>delete SA[k]);spSaveA()}
-function spSheet(){const on=spSignedIn();
- sheet('Spotify',on?`<p class="small">You're signed in. Full songs play in your Spotify app, and Riff follows along. Spotify needs Premium for this.</p><p class="small">Tap the pill next to Song to pick where it plays.</p><button class="btn ghost" id="soOut">Sign out of Spotify</button>`
- :`<p class="small">Spotify only lets apps play full songs after you sign in. You need Spotify Premium.</p>
- <p class="small"><b>One-time setup, about 3 minutes:</b><br>1. Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> and log in with your Spotify account.<br>2. Tap Create app. Name it Riff. For Redirect URI, paste the address below and tap Add. Tick Web API, then Save.<br>3. Open Settings in your new app and copy the Client ID. Paste it here.</p>
- <label class="f" for="soR">Redirect URI</label><div class="two"><input class="in" id="soR" readonly value="${esc(spRedir())}"><button class="pill" id="soC">Copy</button></div>
- <label class="f" for="soI">Client ID</label><input class="in" id="soI" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(SA.cid||'')}" placeholder="32 letters and numbers">
- <button class="btn acc" id="soGo">Sign in to Spotify</button>`);
- if(on)$('#soOut').onclick=()=>{spSignOut();closeSheet();if(view==='practice'&&P)practice(P.id,{start:P.start,warm:P.warm});toast('Signed out of Spotify')};
- else{$('#soC').onclick=()=>{const v=$('#soR').value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast('Copied')).catch(()=>{$('#soR').select();toast('Selected. Tap Copy in the menu.')})};$('#soGo').onclick=()=>spSignIn($('#soI').value)}}
+const devName=()=>myType()==='Tablet'?'iPad':myType()==='Smartphone'?(/iPhone/.test(navigator.userAgent)?'iPhone':'phone'):'computer';
+const spLink=()=>spRedir()+'#spcid='+SA.cid;
+function spShareLink(){const u=spLink();if(navigator.share)navigator.share({title:'Riff',text:'Sign in to Spotify in Riff',url:u}).catch(()=>{});
+ else (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Link copied. Open it on your iPad or phone.')).catch(()=>toast('Could not copy the link'))}
+function spHash(){const m=location.hash.match(/spcid=([0-9a-f]{32})/i);if(!m)return;history.replaceState(null,'',location.pathname+location.search);SA.cid=m[1];spSaveA();if(!spSignedIn())setTimeout(spSheet,300)}
+function spSheet(){const on=spSignedIn(),known=/^[0-9a-f]{32}$/i.test(SA.cid||'');
+ const steps=`<p class="small"><b>One-time setup, about 3 minutes:</b><br>1. Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> and log in with your Spotify account.<br>2. Tap Create app. Name it Riff. For Redirect URI, paste the address below and tap Add. Tick Web API, then Save.<br>3. Open Settings in your new app and copy the Client ID. Paste it here.</p>
+ <label class="f" for="soR">Redirect URI</label><div class="two"><input class="in" id="soR" readonly value="${esc(spRedir())}"><button class="pill" id="soC">Copy</button></div>`;
+ sheet('Spotify',on?`<p class="small">You're signed in on this ${devName()}. Full songs play in your Spotify app, and Riff follows along. Tap the pill next to Song to pick where it plays.</p>
+ <p class="small">Each device signs in once on its own. To sign in on your iPad or phone in one tap, send yourself this link.</p><button class="btn" id="soL">Send the sign-in link</button>
+ <button class="btn ghost" id="soOut">Sign out of Spotify</button>`
+ :`<p class="small">Sign in to Spotify on this ${devName()} to play full songs and pick where they play, like your iPad or iPhone. The small player without sign-in can't pick a device. You need Spotify Premium.</p>
+ ${known?`<button class="btn acc" id="soGo">Sign in to Spotify</button><details class="small" style="margin-top:12px"><summary>Setup details</summary>${steps}<label class="f" for="soI">Client ID</label><input class="in" id="soI" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(SA.cid)}"></details>`
+ :`<p class="small">Already set up on another device? Open Riff there, tap the Spotify pill and send yourself the sign-in link. It skips these steps.</p>${steps}
+ <label class="f" for="soI">Client ID</label><input class="in" id="soI" autocapitalize="off" autocorrect="off" spellcheck="false" value="" placeholder="32 letters and numbers">
+ <button class="btn acc" id="soGo">Sign in to Spotify</button>`}`);
+ if(on){$('#soOut').onclick=()=>{spSignOut();closeSheet();if(view==='practice'&&P)practice(P.id,{start:P.start,warm:P.warm});toast('Signed out of Spotify')};$('#soL').onclick=spShareLink}
+ else{const c=$('#soC');if(c)c.onclick=()=>{const v=$('#soR').value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast('Copied')).catch(()=>{$('#soR').select();toast('Selected. Tap Copy in the menu.')})};$('#soGo').onclick=()=>spSignIn(($('#soI')&&$('#soI').value)||SA.cid)}}
 let RP=null;
 const mmss=ms=>{const t=Math.max(0,Math.floor((ms||0)/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 function rpUI(){if(!RP)return;const b=$('#rpP');if(b){b.innerHTML=RP.playing?`${I.pause} Song`:`${I.play} Song`;b.setAttribute('aria-label',RP.playing?'Pause the song':'Play the song')}
@@ -492,14 +501,18 @@ const rpIsMine=d=>!!SA.dev&&!!(d&&(d.id===SA.dev.id||d.name===SA.dev.name));
 function rpSetDev(d){SA.dev={id:d.id,name:d.name,type:d.type};spSaveA();const b=$('#rpS');if(b)b.textContent=rpLabel()}
 async function rpDevices(){const d=await spCall('GET','/me/player/devices');return (d&&d.devices||[]).filter(x=>!x.is_restricted)}
 function rpAuto(dv){if(SA.dev){const m=dv.find(x=>x.id===SA.dev.id)||dv.find(x=>x.name===SA.dev.name);if(m){if(m.id!==SA.dev.id)rpSetDev(m);return m}return null}
- const t=myType();if(t==='Computer')return null;const c=dv.filter(x=>x.type===t);if(c.length===1){rpSetDev(c[0]);return c[0]}return null}
-async function rpDevSheet(play){let dv=[],err='';try{dv=await rpDevices()}catch(e){err=e.status===401?'Sign in to Spotify again.':'Spotify did not answer. Tap Refresh.'}
- const t=myType()==='Tablet'?'iPad':myType()==='Smartphone'?'phone':'computer',miss=SA.dev&&!dv.some(x=>x.id===SA.dev.id||x.name===SA.dev.name);
+ const t=myType();if(t==='Computer')return null;const c=dv.filter(x=>x.type===t||(t==='Tablet'&&/ipad/i.test(x.name)));if(c.length===1){rpSetDev(c[0]);return c[0]}return null}
+let DVT=0,DVS='';
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('#dvR'))rpDevSheet.auto&&rpDevSheet.auto()});
+async function rpDevSheet(play,quiet){clearInterval(DVT);let dv=[],err='';try{dv=await rpDevices()}catch(e){err=e.status===401?'Sign in to Spotify again.':'Spotify did not answer. Tap Refresh.'}
+ const t=myType()==='Tablet'?'iPad':myType()==='Smartphone'?(/iPhone/.test(navigator.userAgent)?'iPhone':'phone'):'computer',miss=SA.dev&&!dv.some(x=>x.id===SA.dev.id||x.name===SA.dev.name);
  const note=err||(!dv.length?`No Spotify devices are awake. Open the Spotify app on your ${t}, then tap Refresh.`:miss?`${esc(SA.dev.name)} isn't showing in Spotify right now. Open the Spotify app on it, then tap Refresh, or pick another device.`:'Riff only plays on the device you pick here, and remembers it.');
+ const sig=dv.map(d=>d.id+d.is_active).join()+err;if(quiet&&sig===DVS){return arm()}DVS=sig;
+ function arm(){rpDevSheet.auto=()=>rpDevSheet(play,true);DVT=setInterval(()=>{if(ov.hidden||!$('#dvR')){clearInterval(DVT);return}rpDevSheet(play,true)},3000)}
  sheet('Where should Spotify play?',`<p class="small">${note}</p><div class="dvl">${dv.map((d,i)=>`<button class="btn ${SA.dev&&(d.id===SA.dev.id||d.name===SA.dev.name)?'acc':'ghost'}" data-d="${i}"><span>${esc(d.name)}</span><small>${esc(d.type)}${d.is_active?' · playing now':''}</small></button>`).join('')}</div>
- <button class="btn ghost" id="dvR">Refresh</button><p class="small" style="margin-top:14px">Riff never moves your music by itself. It only starts songs on the device shown on the pill.</p><button class="btn ghost" id="soOut">Sign out of Spotify</button>`);
+ <p class="small">Don't see your iPad or iPhone? Spotify only lists a device while its Spotify app is open. Open Spotify on it and play any song for a second. It shows up here by itself.</p><button class="btn ghost" id="dvR">Refresh</button><p class="small" style="margin-top:14px">Riff never moves your music by itself. It only starts songs on the device shown on the pill.</p><button class="btn ghost" id="dvL">Sign in on another device</button><button class="btn ghost" id="soOut">Sign out of Spotify</button>`);
  ov.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const was=RP&&RP.playing;rpSetDev(dv[+b.dataset.d]);closeSheet();toast('Riff plays on '+SA.dev.name);if(play||was)rpPlay()});
- $('#dvR').onclick=()=>rpDevSheet(play);
+ $('#dvR').onclick=()=>rpDevSheet(play);$('#dvL').onclick=spShareLink;arm();
  $('#soOut').onclick=()=>{spSignOut();closeSheet();if(view==='practice'&&P)practice(P.id,{start:P.start,warm:P.warm});toast('Signed out of Spotify')}}
 async function rpPlay(){if(!RP)return;const id=RP.id,body=RP.dur&&RP.pos<RP.dur-1500?{uris:['spotify:track:'+id],position_ms:RP.pos}:{uris:['spotify:track:'+id]};
  const fail=m=>{if(!RP)return;RP.playing=false;rpUI();if(P&&P.scroll)setScroll(false);toast(m)};
@@ -722,6 +735,6 @@ function backup(){const data=JSON.stringify({songs:S.songs,log:S.log,warm:S.warm
   S=Object.assign(fresh(),d,{warm:Object.assign(fresh().warm,d.warm||{})});save();closeSheet();home();toast(`Restored ${S.songs.length} songs`)}catch(e){toast('That is not a Riff backup')}}}
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(view==='practice'||view==='warm'))awake(true)});
-home();spReturn();
+home();spReturn();spHash();
 }
 </script></body></html>
