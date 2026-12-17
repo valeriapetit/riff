@@ -92,7 +92,16 @@ textarea{min-height:240px;font-family:var(--mono);font-size:14px;line-height:1.4
 .pbar .t b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pbar .t span{font-size:12px;color:var(--mute)}
 .sheet{flex:1;overflow:auto;padding:22px clamp(16px,5vw,48px) 45vh;font-family:var(--mono);line-height:1.5;-webkit-overflow-scrolling:touch}
-.sheet div{white-space:pre;min-height:1.5em}
+.sheet div{white-space:pre;min-height:1.5em;border-radius:6px;transition:background .15s,opacity .15s}
+.sw{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.sw .sheet{position:relative;cursor:pointer}
+.rline{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--acc);opacity:.55;pointer-events:none;z-index:2}
+.rline::before{content:'';position:absolute;left:6px;top:-7px;border:6px solid transparent;border-left:9px solid var(--acc)}
+.sheet div.cur{background:rgba(255,122,89,.16)}
+.jump{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 2px;scrollbar-width:none;flex:none}
+.jump::-webkit-scrollbar{display:none}
+.jump .pill{flex:none;font-size:13px;padding:6px 12px;min-height:34px}
+.jump .pill.on{background:var(--acc);color:var(--accInk)}
 .sheet .ch{color:var(--chord);font-weight:700}
 .sheet .tb{color:#e9e9ee}
 .sheet .sec{font-family:system-ui,-apple-system,sans-serif;font-weight:700;color:var(--acc);margin-top:.6em;font-size:.8em}
@@ -238,7 +247,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 0.3</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 0.4</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -301,10 +310,12 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  const idx=S.songs.indexOf(s),nxt=S.songs[idx+1];
  stopAll();view='practice';S.lastSong=id;save();
  P={id,start:opts.start||opts.warmStart||Date.now(),warm:!!(opts.warmStart||opts.warm),scroll:false,pos:0,last:0,raf:0,metro:false,bpm:s.bpm||80,speed:s.speed||3};
+ const lines=s.text.split('\n'),secs=lines.map((l,i)=>({i,t:l.trim().replace(/^\[|\]$/g,'').replace(/:$/,'').trim()})).filter(x=>lineClass(lines[x.i])==='sec'&&x.t).map(x=>({i:x.i,t:x.t.length>18?x.t.slice(0,17)+'…':x.t.replace(/^./,c=>c.toUpperCase())}));
  app.innerHTML=`<div class="pv">
- <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${idx+1} of ${S.songs.length}${s.artist?' · '+esc(s.artist):' · tap the song to scroll'}</span></div><button class="pill" id="pE">Edit</button></div>
+ <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${idx+1} of ${S.songs.length}${s.artist?' · '+esc(s.artist):' · tap a line to start there'}</span></div><button class="pill" id="pE">Edit</button></div>
  ${P.warm?`<div class="banner glass"><i></i>Warm-up done. Now your song.</div>`:''}
- <main class="sheet" id="sheet" style="font-size:${S.size}px" aria-label="Song">${s.text.split('\n').map(l=>`<div class="${lineClass(l)}">${esc(l)}</div>`).join('')}<div class="end">End of song.${nxt?'':' Tap Done to log it.'}</div>${nxt?`<button class="btn" id="pN2" style="max-width:420px;margin:14px auto 0;font-family:system-ui,sans-serif">Next: ${esc(nxt.title)}</button>`:''}</main>
+ ${secs.length>1?`<nav class="jump" id="jump" aria-label="Jump to a part">${secs.map((x,k)=>`<button class="pill" data-j="${x.i}">${esc(x.t)}</button>`).join('')}</nav>`:''}
+ <div class="sw"><div class="rline" id="rline" aria-hidden="true"></div><main class="sheet" id="sheet" style="font-size:${S.size}px" aria-label="Song">${lines.map((l,i)=>`<div class="${lineClass(l)}" data-l="${i}">${esc(l)}</div>`).join('')}<div class="end">End of song.${nxt?'':' Tap Done to log it.'}</div>${nxt?`<button class="btn" id="pN2" style="max-width:420px;margin:14px auto 0;font-family:system-ui,sans-serif">Next: ${esc(nxt.title)}</button>`:''}</main></div>
  <div class="ctl glass">
   <div class="grp"><button class="pill on" id="pS" aria-label="Start scrolling">${I.play} Scroll</button><input type="range" id="pV" min="1" max="10" value="${P.speed}" aria-label="Scroll speed"></div>
   <span class="sep"></span>
@@ -314,19 +325,32 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
   ${nxt?'<button class="pill" id="pN">Next song</button>':''}<button class="pill" id="pD" style="background:var(--ink);color:#0b0d10">${I.check} Done</button>
  </div></div>`;
  const el=$('#sheet');
- el.addEventListener('scroll',()=>{if(Math.abs(el.scrollTop-P.pos)>3)P.pos=el.scrollTop},{passive:true});
- el.onclick=()=>setScroll(!P.scroll);
+ readSetup();
+ el.addEventListener('scroll',()=>{if(Math.abs(el.scrollTop-P.pos)>3)P.pos=el.scrollTop;markCur()},{passive:true});
+ el.onclick=e=>{if(P.scroll){setScroll(false);return}const d=e.target.closest('[data-l]');if(d){goLine(d);setScroll(true)}};
+ const jb=$('#jump');if(jb)jb.onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;const d=el.querySelector(`[data-l="${b.dataset.j}"]`);if(d)goLine(d)};
+ addEventListener('resize',readSetup);
+ if(!S.tipLine){S.tipLine=1;save();setTimeout(()=>toast('Tap a line to start there. Tap again to pause.'),400)}
  $('#pS').onclick=()=>setScroll(!P.scroll);
  $('#pV').oninput=e=>{P.speed=+e.target.value;s.speed=P.speed;save()};
  $('#pM').onclick=()=>setClick(!P.metro);
  const bump=d=>{P.bpm=Math.min(240,Math.max(30,P.bpm+d));s.bpm=P.bpm;save();$('#pBpm').textContent=P.bpm+' BPM';if(P.metro)M.bpm=P.bpm};
  $('#pMm').onclick=()=>bump(-5);$('#pMp').onclick=()=>bump(5);
- const size=d=>{S.size=Math.min(40,Math.max(12,S.size+d));save();el.style.fontSize=S.size+'px'};
+ const size=d=>{S.size=Math.min(40,Math.max(12,S.size+d));save();const c=el.querySelector('.cur');el.style.fontSize=S.size+'px';readSetup();if(c)goLine(c)};
  $('#pAm').onclick=()=>size(-2);$('#pAp').onclick=()=>size(2);
  $('#pE').onclick=()=>{setScroll(false);editSong(id)};
  $('#pB').onclick=()=>leave(false);$('#pD').onclick=()=>leave(true);
  if(nxt){const go=e=>{e.stopPropagation();leave(true,nxt.id)};$('#pN').onclick=go;$('#pN2').onclick=go}
  awake(true)}
+function readY(el){return Math.round(el.clientHeight*.3)}
+function readSetup(){const el=$('#sheet'),r=$('#rline');if(!el||!r)return;const lh=parseFloat(getComputedStyle(el).fontSize)*1.5;
+ el.style.paddingTop=Math.max(0,readY(el)-lh/2)+'px';r.style.top=readY(el)+'px';markCur()}
+function goLine(d){const el=$('#sheet');if(!el)return;const lh=d.offsetHeight||20;el.scrollTop=Math.max(0,d.offsetTop+lh/2-readY(el));P.pos=el.scrollTop;markCur()}
+function markCur(){const el=$('#sheet');if(!el||!P)return;const y=el.scrollTop+readY(el);let cur=null;
+ for(const d of el.querySelectorAll('[data-l]')){if(d.offsetTop<=y)cur=d;else break}
+ const old=el.querySelector('.cur');if(old!==cur){if(old)old.classList.remove('cur');if(cur)cur.classList.add('cur')}
+ const jb=$('#jump');if(jb&&cur){let on=null;jb.querySelectorAll('[data-j]').forEach(b=>{if(+b.dataset.j<=+cur.dataset.l)on=b});
+  jb.querySelectorAll('.on').forEach(b=>{if(b!==on)b.classList.remove('on')});if(on&&!on.classList.contains('on')){on.classList.add('on');on.scrollIntoView&&on.scrollIntoView({block:'nearest',inline:'nearest'})}}}
 function setScroll(on){if(!P)return;P.scroll=on;const b=$('#pS');if(b){b.innerHTML=on?`${I.pause} Pause`:`${I.play} Scroll`;b.classList.toggle('on',!on);b.setAttribute('aria-label',on?'Pause scrolling':'Start scrolling')}
  if(on&&!P.raf){P.last=0;const el=$('#sheet');P.pos=el.scrollTop;P.raf=requestAnimationFrame(loop)}}
 function loop(t){const el=$('#sheet');if(!P||!el||!P.scroll){if(P)P.raf=0;return}

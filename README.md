@@ -2,7 +2,7 @@
 
 A personal guitar practice web app: keep the tabs and chords of songs you like, warm up with scales, then play a song.
 
-**Version:** alpha 0.3
+**Version:** alpha 0.4
 
 **Open it:** https://valeriapetit.github.io/riff/
 
@@ -14,6 +14,7 @@ A personal guitar practice web app: keep the tabs and chords of songs you like, 
 - **My playlist:** put songs in order and Play all, song to song.
 - **Tuner:** tap a string to hear its note, or let Riff listen through the microphone.
 - **Backup:** copy your songs as text and paste them back to restore.
+- **Follow along:** a coral reading line marks where to read. Tap any line to start scrolling from it, tap again to pause. Songs that name their parts (Verse, Chorus) get jump buttons.
 - **Song packs:** paste a pack of songs in the same box to add them to your playlist. Your own songs stay, and songs you already have are skipped. Packs are made privately and are never stored in this repo.
 
 ## Privacy
