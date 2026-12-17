@@ -118,6 +118,7 @@ textarea{min-height:240px;font-family:var(--mono);font-size:14px;line-height:1.4
 .cue .now{font:800 30px/1 system-ui,sans-serif;min-width:64px}.cue .nx{flex:1;font-size:15px;opacity:.75;transition:all .12s}
 .cue .nx b{font-size:22px;margin-left:4px}.cue.soon .nx{opacity:1;color:var(--acc)}.cue.soon .nx b{font-size:34px}
 .cue.rec{flex-wrap:wrap;gap:8px}.cue.rec .ch{min-width:60px;font-size:20px;font-weight:800}.cue.rec .ch:active{background:var(--acc);color:#0b0d10}.cue.rec .ct{font-size:13px;opacity:.75;flex-basis:100%}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:14px}.chk input{width:22px;height:22px;accent-color:var(--acc);flex:none}
 .ctl .sep{width:1px;height:28px;background:var(--line)}
 .banner{margin:10px 10px 0;padding:10px 14px;border-radius:18px;font-size:14px;display:flex;align-items:center;gap:8px}
 .banner i{width:10px;height:10px;border-radius:50%;background:var(--go);flex:none}
@@ -256,7 +257,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 0.8</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 0.9</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -332,7 +333,7 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  <div class="ctl glass">
   <div class="grp"><button class="pill on" id="pS" aria-label="Start scrolling">${I.play} Scroll</button><input type="range" id="pV" min="1" max="10" value="${P.speed}" aria-label="Scroll speed"></div>
   <span class="sep"></span>
-  <div class="grp"><button class="pill" id="pM" aria-pressed="false">Click</button><input type="range" class="cv" id="pCv" min="0" max="10" value="${S.clickVol==null?7:S.clickVol}" aria-label="Click volume"><button class="pill" id="pMm" aria-label="Slower">−</button><output id="pBpm" class="small" style="min-width:58px;text-align:center;font-weight:700">${P.bpm} BPM</output><button class="pill" id="pMp" aria-label="Faster">+</button></div>
+  <div class="grp"><button class="pill" id="pM" aria-pressed="false">Click</button><input type="range" class="cv" id="pCv" min="0" max="10" value="${S.clickVol==null?7:S.clickVol}" aria-label="Click volume"><span id="vvG" class="grp" hidden><span class="small">Voice</span><input type="range" class="cv" id="pVv" min="0" max="10" value="${S.voiceVol==null?8:S.voiceVol}" aria-label="Voice track volume"></span><button class="pill" id="pMm" aria-label="Slower">−</button><output id="pBpm" class="small" style="min-width:58px;text-align:center;font-weight:700">${P.bpm} BPM</output><button class="pill" id="pMp" aria-label="Faster">+</button></div>
   <span class="sep"></span>
   <div class="grp"><button class="pill" id="pAm" aria-label="Smaller text">A−</button><button class="pill" id="pAp" aria-label="Bigger text">A+</button></div>
   ${nxt?'<button class="pill" id="pN">Next song</button>':''}<button class="pill" id="pD" style="background:var(--ink);color:#0b0d10">${I.check} Done</button>
@@ -348,6 +349,9 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  $('#pV').oninput=e=>{P.speed=+e.target.value;s.speed=P.speed;save()};
  $('#pM').onclick=()=>setClick(!P.metro);
  $('#pCv').oninput=e=>{S.clickVol=+e.target.value;save()};
+ $('#pVv').oninput=e=>{S.voiceVol=+e.target.value;save();if(V&&V.g)V.g.gain.value=vGain()};
+ $('.pv').addEventListener('pointerdown',()=>{if(V)audio()},{passive:true});
+ voiceLoad(s);
  const bump=d=>{P.bpm=Math.min(240,Math.max(30,P.bpm+d));s.bpm=P.bpm;save();$('#pBpm').textContent=P.bpm+' BPM';if(P.metro)M.bpm=P.bpm};
  $('#pMm').onclick=()=>bump(-5);$('#pMp').onclick=()=>bump(5);
  const size=d=>{S.size=Math.min(40,Math.max(12,S.size+d));save();const c=el.querySelector('.cur');el.style.fontSize=S.size+'px';readSetup();if(c)goLine(c)};
@@ -457,16 +461,53 @@ function cueSheet(s){if(!spId(s.spotify)){sheet('Chord cues',`<p class="small">C
  const list=(s.cueChords&&s.cueChords.length?s.cueChords:chordsIn(s.text)).join(' ');
  sheet('Chord cues',`<p class="small"><b>Tap along:</b> start the song, then tap each chord the moment it changes. Riff remembers the timing, and next time it shows the next chord a beat before it comes.</p>
  <label class="f" for="cqC">Chords in this song</label><input class="in" id="cqC" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(list)}" placeholder="Em G C D">
- <button class="btn acc" id="cqGo">${s.cues&&s.cues.length?'Redo Tap along':'Start Tap along'}</button>${s.cues&&s.cues.length?'<button class="btn ghost" id="cqDel">Delete chord cues</button>':''}`);
- $('#cqGo').onclick=()=>{const ch=$('#cqC').value.split(/[\s,]+/).filter(Boolean).slice(0,10);if(!ch.length){toast('Type the chords, like Em G C D');return}s.cueChords=ch;save();closeSheet();cueRec(s,ch)};
+ <label class="chk"><input type="checkbox" id="cqV" ${window.MediaRecorder&&navigator.mediaDevices?'checked':'disabled'}><span>Record my voice too, like counting 1, 2, 3, 4 or calling the changes. It plays back with the song. Wear headphones so the mic doesn't pick up the song.</span></label>
+ <button class="btn acc" id="cqGo">${s.cues&&s.cues.length?'Redo Tap along':'Start Tap along'}</button>${s.cues&&s.cues.length?'<button class="btn ghost" id="cqDel">Delete chord cues</button>':''}${V&&V.id===s.id?'<button class="btn ghost" id="cqVd">Delete my voice track</button>':''}`);
+ const vd=$('#cqVd');if(vd)vd.onclick=()=>{if(!vd.dataset.sure){vd.dataset.sure=1;vd.textContent='Tap again to delete your voice track';return}voiceDel(s.id);closeSheet();toast('Voice track deleted')};
+ $('#cqGo').onclick=()=>{const ch=$('#cqC').value.split(/[\s,]+/).filter(Boolean).slice(0,10);if(!ch.length){toast('Type the chords, like Em G C D');return}s.cueChords=ch;save();const wv=$('#cqV').checked;closeSheet();cueRec(s,ch,wv)};
  const del=$('#cqDel');if(del)del.onclick=()=>{if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Tap again to delete the cues';return}delete s.cues;save();closeSheet();const b=$('#cue');if(b)b.remove();toast('Chord cues deleted')}}
-function cueRec(s,ch){const b=cueBox(),taps=[];P.rec=true;b.className='cue glass rec';
+function cueRec(s,ch,withVoice){const b=cueBox(),taps=[];P.rec=true;b.className='cue glass rec';vStop();if(withVoice)recStart(s.id);
  b.innerHTML=ch.map((c,i)=>`<button class="pill ch" data-c="${i}">${esc(c)}</button>`).join('')+'<button class="pill" id="cqU">Undo</button><button class="pill on" id="cqS">Save</button><span class="ct" id="cqT">Start the song, then tap each chord as it changes.</span>';
  b.onclick=e=>{e.stopPropagation();const k=e.target.closest('[data-c]');
   if(k){if(!songRunning()){toast(RP?'Tap Song to start it, then tap the chords.':'Press play on the song first, then tap the chords.');return}
-   taps.push({t:Math.round(songTime()),c:ch[+k.dataset.c]});$('#cqT').textContent=`${taps.length} change${taps.length>1?'s':''}. Last: ${taps[taps.length-1].c} at ${mmss(taps[taps.length-1].t)}`;return}
+   taps.push({t:Math.round(songTime()),c:ch[+k.dataset.c]});$('#cqT').textContent=`${R?'● Recording your voice. ':''}${taps.length} change${taps.length>1?'s':''}. Last: ${taps[taps.length-1].c} at ${mmss(taps[taps.length-1].t)}`;return}
   if(e.target.id==='cqU'){taps.pop();$('#cqT').textContent=taps.length?`${taps.length} changes`:'Start the song, then tap each chord as it changes.';return}
-  if(e.target.id==='cqS'){P.rec=false;b.onclick=null;if(taps.length){s.cues=taps.sort((a,b)=>a.t-b.t);save();toast(`Saved ${taps.length} chord changes`);cueShow(s)}else{if(s.cues&&s.cues.length)cueShow(s);else b.remove()}}}}
+  if(e.target.id==='cqS'){P.rec=false;b.onclick=null;recSave(s.id);if(taps.length){s.cues=taps.sort((a,b)=>a.t-b.t);save();toast(`Saved ${taps.length} chord changes`);cueShow(s)}else{if(s.cues&&s.cues.length)cueShow(s);else b.remove()}}}}
+/* ---------- voice guide track: recorded with Tap along, kept only on this device (IndexedDB), never in backups ---------- */
+let V=null,R=null;
+function vdb(){return new Promise((ok,no)=>{const r=indexedDB.open('riff-voice',1);r.onupgradeneeded=()=>r.result.createObjectStore('v');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function vdbDo(mode,f){const db=await vdb();return new Promise((ok,no)=>{const tx=db.transaction('v',mode),r=f(tx.objectStore('v'));tx.oncomplete=()=>{ok(r&&r.result);db.close()};tx.onerror=()=>{no(tx.error);db.close()}})}
+const vGain=()=>Math.pow((S.voiceVol==null?8:S.voiceVol)/10,1.5)*1.6;
+async function voiceLoad(s){const pid=P&&P.id;if(!window.indexedDB)return;let rec;try{rec=await vdbDo('readonly',st=>st.get(s.id))}catch(e){return}
+ if(!rec||!P||P.id!==pid)return;V={id:s.id,pid,anchor:rec.anchor,data:rec.data,buf:null,src:null,g:null,off:0,at:0,t:0};const g=$('#vvG');if(g)g.hidden=false;
+ const tick=()=>{if(!V||V.pid!==pid)return;vSync();V.t=setTimeout(tick,150)};tick()}
+async function vBuf(){if(V.buf||V.loading)return V.buf;audio();if(!ac)return null;V.loading=1;try{V.buf=await ac.decodeAudioData(V.data.slice(0))}catch(e){V.bad=1}V.loading=0;return V.buf}
+function vSync(){if(!V||P&&P.rec)return vHalt();const run=songRunning(),t=songTime();
+ if(!run||t==null)return vHalt();const want=(t-V.anchor)/1000;if(!V.buf){if(!V.bad)vBuf();return}
+ if(want<0||want>=V.buf.duration)return vHalt();
+ if(V.src){const cur=V.off+(ac.currentTime-V.at);if(Math.abs(cur-want)<.25)return;vHalt()}
+ if(ac.state!=='running'){if(!V.warned){V.warned=1;toast('Tap the tab once so your voice track can play')}return}
+ const src=ac.createBufferSource(),g=ac.createGain();src.buffer=V.buf;g.gain.value=vGain();src.connect(g);g.connect(ac.destination);src.start(0,want);V.src=src;V.g=g;V.off=want;V.at=ac.currentTime}
+function vHalt(){if(V&&V.src){try{V.src.stop()}catch(e){}V.src=null}}
+function vStop(){if(V){clearTimeout(V.t);vHalt()}}
+async function recStart(id){if(!navigator.mediaDevices||!window.MediaRecorder)return;let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('No microphone access, so this pass saves only the chords');return}
+ if(!P||!P.rec){stream.getTracks().forEach(t=>t.stop());return}
+ const type=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+ let mr;try{mr=new MediaRecorder(stream,Object.assign({audioBitsPerSecond:32000},type?{mimeType:type}:{}))}catch(e){stream.getTracks().forEach(t=>t.stop());toast('This browser cannot record here, so this pass saves only the chords');return}
+ R={id,stream,mr,chunks:[],anchor:null,t:0};mr.ondataavailable=e=>{if(e.data&&e.data.size)R&&R.mr===mr&&R.chunks.push(e.data)};
+ const ct=$('#cqT');if(ct)ct.textContent='● Your mic is ready. Start the song, count and call the changes, and tap each chord.';
+ const tick=()=>{if(!R||R.mr!==mr)return;const run=songRunning();
+  if(run&&mr.state==='inactive'){R.anchor=Math.round(songTime());mr.start(1000)}else if(run&&mr.state==='paused')mr.resume();else if(!run&&mr.state==='recording')mr.pause();
+  R.t=setTimeout(tick,100)};tick()}
+function recSave(id){if(!R)return;const r=R;R=null;clearTimeout(r.t);
+ if(r.mr.state==='inactive'||r.anchor==null){r.stream.getTracks().forEach(t=>t.stop());return}
+ r.mr.onstop=async()=>{r.stream.getTracks().forEach(t=>t.stop());const blob=new Blob(r.chunks,{type:r.mr.mimeType||'audio/mp4'});
+  try{const data=await blob.arrayBuffer();await vdbDo('readwrite',st=>st.put({data,type:blob.type,anchor:r.anchor,at:Date.now()},id));toast(`Voice track saved, ${Math.max(1,Math.round(blob.size/1024))} KB`);const s=getSong(id);if(s&&P&&P.id===id)voiceLoad(s)}
+  catch(e){toast('Your voice track could not be saved on this iPad')}};
+ r.mr.stop()}
+function recCancel(){if(!R)return;const r=R;R=null;clearTimeout(r.t);try{if(r.mr.state!=='inactive')r.mr.stop()}catch(e){}r.stream.getTracks().forEach(t=>t.stop())}
+async function voiceDel(id){vStop();V=null;const g=$('#vvG');if(g)g.hidden=true;try{await vdbDo('readwrite',st=>st.delete(id))}catch(e){}}
 function readY(el){return Math.round(el.clientHeight*.3)}
 function readSetup(){const el=$('#sheet'),r=$('#rline');if(!el||!r)return;const lh=parseFloat(getComputedStyle(el).fontSize)*1.5;
  el.style.paddingTop=Math.max(0,readY(el)-lh/2)+'px';r.style.top=readY(el)+'px';markCur()}
@@ -556,7 +597,7 @@ function finishWarm(){const song=getSong(W.song),min=Math.max(1,Math.round((Date
  $('#fGo').onclick=go;
  $('#fHome').onclick=()=>{clearInterval(W.t);logIt({d:today(),song:null,min,warm:true,only:true});home();toast(`Logged ${min} min of warm-up`)}}
 
-function stopAll(){spDestroy();stopMetro();if(P){P.scroll=false;P=null}if(W&&W.t)clearInterval(W.t);awake(false)}
+function stopAll(){recCancel();vStop();V=null;spDestroy();stopMetro();if(P){P.scroll=false;P=null}if(W&&W.t)clearInterval(W.t);awake(false)}
 
 /* ---------- tuner ---------- */
 const STR=[['E',82.41,'low'],['A',110],['D',146.83],['G',196],['B',246.94],['e',329.63,'high']];
