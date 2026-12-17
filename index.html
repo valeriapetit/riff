@@ -99,6 +99,8 @@ textarea{min-height:240px;font-family:var(--mono);font-size:14px;line-height:1.4
 .rline::before{content:'';position:absolute;left:6px;top:-7px;border:6px solid transparent;border-left:9px solid var(--acc)}
 .sheet div.cur{background:rgba(255,122,89,.16)}
 .sp{flex:none;margin:0 0 8px;border-radius:14px;overflow:hidden;min-height:80px}.sp iframe{display:block;width:100%;height:80px;border:0;border-radius:14px}
+.rp{display:flex;align-items:center;gap:8px;padding:8px 10px}.rp .bar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.14);cursor:pointer;position:relative}.rp .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--acc,#ff7a59);width:0}.rp output{font-variant-numeric:tabular-nums;min-width:44px;text-align:right;font-size:13px;opacity:.8}
+.spx{display:block;margin:6px auto 0;background:none;border:0;color:inherit;opacity:.75;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
 .jump{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 2px;scrollbar-width:none;flex:none}
 .jump::-webkit-scrollbar{display:none}
 .jump .pill{flex:none;font-size:13px;padding:6px 12px;min-height:34px}
@@ -248,7 +250,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 0.5</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 0.6</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -318,7 +320,7 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${idx+1} of ${S.songs.length}${s.artist?' · '+esc(s.artist):' · tap a line to start there'}</span></div><button class="pill" id="pE">Edit</button></div>
  ${P.warm?`<div class="banner glass"><i></i>Warm-up done. Now your song.</div>`:''}
  ${secs.length>1?`<nav class="jump" id="jump" aria-label="Jump to a part">${secs.map((x,k)=>`<button class="pill" data-j="${x.i}">${esc(x.t)}</button>`).join('')}</nav>`:''}
- ${spId(s.spotify)?'<div class="sp glass" id="sp"></div>':''}
+ ${spId(s.spotify)?(spSignedIn()?`<div class="sp glass rp" id="sp"><button class="pill on" id="rpP" aria-label="Play the song">${I.play} Song</button><div class="bar" id="rpB" role="slider" aria-label="Song position"><i id="rpF"></i></div><output id="rpT">0:00</output><button class="pill" id="rpS" aria-label="Spotify settings">Spotify</button></div>`:'<div class="sp glass" id="sp"></div>'):''}
  <div class="sw"><div class="rline" id="rline" aria-hidden="true"></div><main class="sheet" id="sheet" style="font-size:${S.size}px" aria-label="Song">${lines.map((l,i)=>`<div class="${lineClass(l)}" data-l="${i}">${esc(l)}</div>`).join('')}<div class="end">End of song.${nxt?'':' Tap Done to log it.'}</div>${nxt?`<button class="btn" id="pN2" style="max-width:420px;margin:14px auto 0;font-family:system-ui,sans-serif">Next: ${esc(nxt.title)}</button>`:''}</main></div>
  <div class="ctl glass">
   <div class="grp"><button class="pill on" id="pS" aria-label="Start scrolling">${I.play} Scroll</button><input type="range" id="pV" min="1" max="10" value="${P.speed}" aria-label="Scroll speed"></div>
@@ -345,7 +347,7 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  $('#pE').onclick=()=>{setScroll(false);editSong(id)};
  $('#pB').onclick=()=>leave(false);$('#pD').onclick=()=>leave(true);
  if(nxt){const go=e=>{e.stopPropagation();leave(true,nxt.id)};$('#pN').onclick=go;$('#pN2').onclick=go}
- if(spId(s.spotify))spMount(spId(s.spotify));
+ if(spId(s.spotify)){if(spSignedIn())rpMount(spId(s.spotify));else{spMount(spId(s.spotify));const x=document.createElement('button');x.className='spx';x.textContent='Only a preview? Sign in to Spotify for the full song';x.onclick=e=>{e.stopPropagation();spSheet()};$('#sp').after(x)}}
  awake(true)}
 function spId(v){const m=String(v||'').match(/^([A-Za-z0-9]{22})$|open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})|spotify:track:([A-Za-z0-9]{22})/);return m?(m[1]||m[2]||m[3]):''}
 let SP=null,spApi=null,spWait=[];
@@ -363,8 +365,67 @@ function spMount(id){const box=$('#sp');if(!box)return;const pid=P&&P.id;let don
     if(Date.now()<SP.quiet)return;
     if(!p&&P&&!P.scroll){const cur=$('#sheet .cur');if(!cur&&!S.tipSp){S.tipSp=1;save();toast('The tab scrolls while the song plays. Tap a line first to start from there.')}setScroll(true)}
     else if(p&&P&&P.scroll)setScroll(false)})})})}
-function spPause(){if(SP&&!SP.paused){SP.quiet=Date.now()+800;try{SP.c.pause()}catch(e){}}}
-function spDestroy(){if(SP){try{SP.c.destroy()}catch(e){}SP=null}}
+function spPause(){if(RP&&RP.playing){RP.playing=false;rpUI();spCall('PUT','/me/player/pause').catch(()=>{})}if(SP&&!SP.paused){SP.quiet=Date.now()+800;try{SP.c.pause()}catch(e){}}}
+function spDestroy(){if(RP){clearTimeout(RP.t);if(RP.playing)spCall('PUT','/me/player/pause').catch(()=>{});RP=null}if(SP){try{SP.c.destroy()}catch(e){}SP=null}}
+/* ---------- Spotify sign-in (PKCE, no secret; tokens stay on this device, never in backups) ---------- */
+const SPK='riff.sp',SPT='https://accounts.spotify.com/api/token';let SA={};try{SA=JSON.parse(localStorage.getItem(SPK))||{}}catch(e){}
+function spSaveA(){try{localStorage.setItem(SPK,JSON.stringify(SA))}catch(e){}}
+const spRedir=()=>location.origin+location.pathname,spSignedIn=()=>!!(SA.cid&&SA.refresh);
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const rnd=n=>b64u(crypto.getRandomValues(new Uint8Array(n)));
+async function spSignIn(cid){cid=String(cid||'').trim();if(!/^[0-9a-f]{32}$/i.test(cid)){toast('That is not a Client ID. It is 32 letters and numbers.');return}
+ try{const v=rnd(48),st=rnd(12),ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));Object.assign(SA,{cid,ver:v,st,back:view==='practice'&&P?P.id:''});spSaveA();
+ location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:cid,response_type:'code',redirect_uri:spRedir(),code_challenge_method:'S256',code_challenge:ch,state:st,scope:'user-read-playback-state user-modify-playback-state'})}catch(e){toast('Sign-in only works on the live Riff site')}}
+async function spReturn(){const q=new URLSearchParams(location.search);if(!q.has('code')&&!q.has('error'))return false;
+ history.replaceState(null,'',location.pathname);const back=SA.back;
+ if(q.get('state')!==SA.st||!SA.ver){toast('Spotify sign-in did not finish. Try again.');return false}
+ delete SA.st;if(q.has('error')){delete SA.ver;spSaveA();toast('Spotify sign-in was cancelled');return false}
+ try{const r=await fetch(SPT,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'authorization_code',code:q.get('code'),redirect_uri:spRedir(),client_id:SA.cid,code_verifier:SA.ver})});
+  const d=await r.json();delete SA.ver;if(!r.ok||!d.refresh_token)throw d;Object.assign(SA,{access:d.access_token,refresh:d.refresh_token,exp:Date.now()+d.expires_in*1000});spSaveA();
+  toast('Signed in to Spotify. Full songs play in your Spotify app.');if(back&&getSong(back)){practice(back);return true}}
+ catch(e){spSaveA();toast('Spotify said no: '+((e&&(e.error_description||e.error))||'try again'))}return false}
+async function spToken(){if(SA.access&&Date.now()<SA.exp-60000)return SA.access;if(!SA.refresh)return null;
+ const r=await fetch(SPT,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'refresh_token',refresh_token:SA.refresh,client_id:SA.cid})});
+ const d=await r.json().catch(()=>({}));if(!r.ok){if(r.status===400){spSignOut();toast('Spotify signed you out. Sign in again.')}return null}
+ SA.access=d.access_token;SA.exp=Date.now()+d.expires_in*1000;if(d.refresh_token)SA.refresh=d.refresh_token;spSaveA();return SA.access}
+async function spCall(m,path,body){const t=await spToken();if(!t)throw{status:401};
+ const r=await fetch('https://api.spotify.com/v1'+path,{method:m,headers:Object.assign({Authorization:'Bearer '+t},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined});
+ if(r.status===204||r.status===202)return null;const d=await r.json().catch(()=>null);if(!r.ok)throw{status:r.status,msg:d&&d.error&&(d.error.message||d.error.reason)||''};return d}
+function spSignOut(){['access','refresh','exp','ver','st'].forEach(k=>delete SA[k]);spSaveA()}
+function spSheet(){const on=spSignedIn();
+ sheet('Spotify',on?`<p class="small">You're signed in. Full songs play in your Spotify app, and Riff follows along. Spotify needs Premium for this.</p><p class="small">If Play does nothing, open the Spotify app, play any song for a second, then come back.</p><button class="btn ghost" id="soOut">Sign out of Spotify</button>`
+ :`<p class="small">Spotify only lets apps play full songs after you sign in. You need Spotify Premium.</p>
+ <p class="small"><b>One-time setup, about 3 minutes:</b><br>1. Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> and log in with your Spotify account.<br>2. Tap Create app. Name it Riff. For Redirect URI, paste the address below and tap Add. Tick Web API, then Save.<br>3. Open Settings in your new app and copy the Client ID. Paste it here.</p>
+ <label class="f" for="soR">Redirect URI</label><div class="two"><input class="in" id="soR" readonly value="${esc(spRedir())}"><button class="pill" id="soC">Copy</button></div>
+ <label class="f" for="soI">Client ID</label><input class="in" id="soI" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(SA.cid||'')}" placeholder="32 letters and numbers">
+ <button class="btn acc" id="soGo">Sign in to Spotify</button>`);
+ if(on)$('#soOut').onclick=()=>{spSignOut();closeSheet();if(view==='practice'&&P)practice(P.id,{start:P.start,warm:P.warm});toast('Signed out of Spotify')};
+ else{$('#soC').onclick=()=>{const v=$('#soR').value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast('Copied')).catch(()=>{$('#soR').select();toast('Selected. Tap Copy in the menu.')})};$('#soGo').onclick=()=>spSignIn($('#soI').value)}}
+let RP=null;
+const mmss=ms=>{const t=Math.max(0,Math.floor((ms||0)/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+function rpUI(){if(!RP)return;const b=$('#rpP');if(b){b.innerHTML=RP.playing?`${I.pause} Song`:`${I.play} Song`;b.setAttribute('aria-label',RP.playing?'Pause the song':'Play the song')}
+ const pos=RP.pos+(RP.playing?Date.now()-RP.at:0),f=$('#rpF');if(f&&RP.dur)f.style.width=Math.min(100,pos/RP.dur*100)+'%';const o=$('#rpT');if(o)o.textContent=mmss(pos)}
+function rpMount(id){const pid=P.id;RP={id,pid,playing:false,pos:0,dur:0,at:Date.now(),t:0,busy:0,quiet:0};
+ const poll=async()=>{if(!RP||RP.pid!==pid)return;if(document.visibilityState==='visible'&&Date.now()>RP.quiet){try{const d=await spCall('GET','/me/player');if(!RP||RP.pid!==pid)return;
+   const mine=!!(d&&d.item&&d.item.id===id),pl=mine&&!!d.is_playing;if(mine){RP.pos=d.progress_ms;RP.dur=d.item.duration_ms;RP.at=Date.now()}
+   if(pl!==RP.playing&&Date.now()>RP.quiet){RP.playing=pl;if(pl&&P&&!P.scroll)setScroll(true);else if(!pl&&P&&P.scroll)setScroll(false)}}catch(e){}}
+  rpUI();RP.t=setTimeout(poll,1000)};
+ const tk=()=>{if(RP&&RP.pid===pid){rpUI();requestAnimationFrame(tk)}};
+ $('#rpP').onclick=e=>{e.stopPropagation();if(RP.playing){spPause();setScroll(false);return}rpPlay()};
+ $('#rpS').onclick=e=>{e.stopPropagation();spSheet()};
+ $('#rpB').onclick=e=>{e.stopPropagation();if(!RP.dur)return;const r=e.currentTarget.getBoundingClientRect(),ms=Math.round((e.clientX-r.left)/r.width*RP.dur);RP.pos=ms;RP.at=Date.now();RP.quiet=Date.now()+1500;rpUI();spCall('PUT','/me/player/seek?position_ms='+ms).catch(()=>{})};
+ poll();tk()}
+async function rpPlay(){if(!RP)return;const id=RP.id,body=RP.dur&&RP.pos<RP.dur-1500?{uris:['spotify:track:'+id],position_ms:RP.pos}:{uris:['spotify:track:'+id]};
+ const go=q=>spCall('PUT','/me/player/play'+(q||''),body);
+ RP.quiet=Date.now()+2000;RP.playing=true;RP.at=Date.now();rpUI();if(P&&!P.scroll)setScroll(true);
+ const fail=m=>{RP.playing=false;rpUI();if(P&&P.scroll)setScroll(false);toast(m)};
+ try{await go()}catch(e){
+  if(e.status===404){try{const d=await spCall('GET','/me/player/devices'),dv=(d&&d.devices||[]).filter(x=>!x.is_restricted);
+    if(dv.length){await go('?device_id='+encodeURIComponent((dv.find(x=>x.is_active)||dv[0]).id));return}}catch(_){}
+   fail('Open the Spotify app on this iPad, play any song for a second, then come back and tap Song.')}
+  else if(e.status===403)fail('Spotify only plays full songs here with Premium.')
+  else if(e.status===401)fail('Sign in to Spotify again.')
+  else fail('Spotify did not start the song. Try again.')}}
 function readY(el){return Math.round(el.clientHeight*.3)}
 function readSetup(){const el=$('#sheet'),r=$('#rline');if(!el||!r)return;const lh=parseFloat(getComputedStyle(el).fontSize)*1.5;
  el.style.paddingTop=Math.max(0,readY(el)-lh/2)+'px';r.style.top=readY(el)+'px';markCur()}
@@ -509,6 +570,6 @@ function backup(){const data=JSON.stringify({songs:S.songs,log:S.log,warm:S.warm
   S=Object.assign(fresh(),d,{warm:Object.assign(fresh().warm,d.warm||{})});save();closeSheet();home();toast(`Restored ${S.songs.length} songs`)}catch(e){toast('That is not a Riff backup')}}}
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(view==='practice'||view==='warm'))awake(true)});
-home();
+home();spReturn();
 }
 </script></body></html>
