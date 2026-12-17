@@ -112,6 +112,8 @@ textarea{min-height:240px;font-family:var(--mono);font-size:14px;line-height:1.4
 .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:0 10px calc(10px + env(safe-area-inset-bottom));padding:10px;border-radius:26px}
 .ctl .grp{display:flex;align-items:center;gap:6px}
 .ctl input[type=range]{width:min(34vw,200px);accent-color:var(--acc);height:44px}
+.ctl input.cv{width:min(18vw,96px)}
+.ci{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 min(40vw,220px)/1 system-ui,sans-serif;color:var(--acc);text-shadow:0 4px 30px rgba(0,0,0,.5);pointer-events:none;z-index:3}
 .ctl .sep{width:1px;height:28px;background:var(--line)}
 .banner{margin:10px 10px 0;padding:10px 14px;border-radius:18px;font-size:14px;display:flex;align-items:center;gap:8px}
 .banner i{width:10px;height:10px;border-radius:50%;background:var(--go);flex:none}
@@ -219,7 +221,7 @@ let ac=null;
 const M={on:false,bpm:80,next:0,beat:0,cb:null,timer:0,gen:0};
 function audio(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){ac=null}}
 const tnow=()=>ac?ac.currentTime:performance.now()/1000;
-function click(t,accent){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=accent?1600:1050;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(accent?.6:.4,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.05);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.06)}
+function click(t,accent){const v=Math.pow((S.clickVol==null?7:S.clickVol)/10,1.5);if(v<=0)return;const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=accent?2000:1400;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.001,(accent?1:.7)*v),t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.06);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.07)}
 function startMetro(bpm,cb){audio();M.gen++;M.on=true;M.bpm=bpm;M.beat=0;M.cb=cb;M.next=tnow()+.12;tick()}
 function tick(){if(!M.on)return;const g=M.gen;while(M.next<tnow()+.12){const b=M.beat,t=M.next,cb=M.cb;if(ac)try{click(t,b%4===0)}catch(e){}setTimeout(()=>{if(M.on&&M.gen===g&&cb)cb(b)},Math.max(0,(t-tnow())*1000));M.beat++;M.next+=60/M.bpm}M.timer=setTimeout(tick,25)}
 function stopMetro(){M.on=false;M.gen++;clearTimeout(M.timer)}
@@ -250,7 +252,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 0.6</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 0.7</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -325,7 +327,7 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  <div class="ctl glass">
   <div class="grp"><button class="pill on" id="pS" aria-label="Start scrolling">${I.play} Scroll</button><input type="range" id="pV" min="1" max="10" value="${P.speed}" aria-label="Scroll speed"></div>
   <span class="sep"></span>
-  <div class="grp"><button class="pill" id="pM" aria-pressed="false">Click</button><button class="pill" id="pMm" aria-label="Slower">−</button><output id="pBpm" class="small" style="min-width:58px;text-align:center;font-weight:700">${P.bpm} BPM</output><button class="pill" id="pMp" aria-label="Faster">+</button></div>
+  <div class="grp"><button class="pill" id="pM" aria-pressed="false">Click</button><input type="range" class="cv" id="pCv" min="0" max="10" value="${S.clickVol==null?7:S.clickVol}" aria-label="Click volume"><button class="pill" id="pMm" aria-label="Slower">−</button><output id="pBpm" class="small" style="min-width:58px;text-align:center;font-weight:700">${P.bpm} BPM</output><button class="pill" id="pMp" aria-label="Faster">+</button></div>
   <span class="sep"></span>
   <div class="grp"><button class="pill" id="pAm" aria-label="Smaller text">A−</button><button class="pill" id="pAp" aria-label="Bigger text">A+</button></div>
   ${nxt?'<button class="pill" id="pN">Next song</button>':''}<button class="pill" id="pD" style="background:var(--ink);color:#0b0d10">${I.check} Done</button>
@@ -333,13 +335,14 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  const el=$('#sheet');
  readSetup();
  el.addEventListener('scroll',()=>{if(Math.abs(el.scrollTop-P.pos)>3)P.pos=el.scrollTop;markCur()},{passive:true});
- el.onclick=e=>{if(P.scroll){setScroll(false);spPause();return}const d=e.target.closest('[data-l]');if(d){goLine(d);setScroll(true)}};
+ el.onclick=e=>{if(P.counting){countStop();return}if(P.scroll){setScroll(false);spPause();return}const d=e.target.closest('[data-l]');if(d){goLine(d);startTab()}};
  const jb=$('#jump');if(jb)jb.onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;const d=el.querySelector(`[data-l="${b.dataset.j}"]`);if(d)goLine(d)};
  addEventListener('resize',readSetup);
  if(!S.tipLine){S.tipLine=1;save();setTimeout(()=>toast('Tap a line to start there. Tap again to pause.'),400)}
- $('#pS').onclick=()=>{if(P.scroll)spPause();setScroll(!P.scroll)};
+ $('#pS').onclick=()=>{if(P.counting)return countStop();if(P.scroll){spPause();setScroll(false)}else startTab()};
  $('#pV').oninput=e=>{P.speed=+e.target.value;s.speed=P.speed;save()};
  $('#pM').onclick=()=>setClick(!P.metro);
+ $('#pCv').oninput=e=>{S.clickVol=+e.target.value;save()};
  const bump=d=>{P.bpm=Math.min(240,Math.max(30,P.bpm+d));s.bpm=P.bpm;save();$('#pBpm').textContent=P.bpm+' BPM';if(P.metro)M.bpm=P.bpm};
  $('#pMm').onclick=()=>bump(-5);$('#pMp').onclick=()=>bump(5);
  const size=d=>{S.size=Math.min(40,Math.max(12,S.size+d));save();const c=el.querySelector('.cur');el.style.fontSize=S.size+'px';readSetup();if(c)goLine(c)};
@@ -426,6 +429,11 @@ async function rpPlay(){if(!RP)return;const id=RP.id,body=RP.dur&&RP.pos<RP.dur-
   else if(e.status===403)fail('Spotify only plays full songs here with Premium.')
   else if(e.status===401)fail('Sign in to Spotify again.')
   else fail('Spotify did not start the song. Try again.')}}
+function songOn(){return !!((RP&&RP.playing)||(SP&&!SP.paused))}
+function startTab(){if(!P)return;if(!P.metro||songOn())return setScroll(true);
+ const box=$('.sw');if(!box)return setScroll(true);P.counting=true;const ci=document.createElement('div');ci.className='ci';ci.id='ci';box.appendChild(ci);
+ const pid=P.id;startMetro(P.bpm,b=>{if(!P||P.id!==pid||!P.counting)return;if(b<4){ci.textContent=b+1}else{countStop();setScroll(true)}})}
+function countStop(){if(!P)return;P.counting=false;M.cb=null;const c=$('#ci');if(c)c.remove()}
 function readY(el){return Math.round(el.clientHeight*.3)}
 function readSetup(){const el=$('#sheet'),r=$('#rline');if(!el||!r)return;const lh=parseFloat(getComputedStyle(el).fontSize)*1.5;
  el.style.paddingTop=Math.max(0,readY(el)-lh/2)+'px';r.style.top=readY(el)+'px';markCur()}
@@ -441,7 +449,7 @@ function loop(t){const el=$('#sheet');if(!P||!el||!P.scroll){if(P)P.raf=0;return
  const dt=P.last?Math.min(.1,(t-P.last)/1000):0;P.last=t;P.pos+=dt*P.speed*6*(S.size/20);el.scrollTop=P.pos;
  if(el.scrollTop+el.clientHeight>=el.scrollHeight-2){P.raf=0;setScroll(false);return}
  P.raf=requestAnimationFrame(loop)}
-function setClick(on){P.metro=on;const b=$('#pM');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(on)startMetro(P.bpm,null);else stopMetro()}
+function setClick(on){if(!on)countStop();P.metro=on;const b=$('#pM');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(on)startMetro(P.bpm,null);else stopMetro()}
 function leave(done,nextId){const s=getSong(P.id),min=Math.round((Date.now()-P.start)/60000);
  const logged=logIt({d:today(),song:P.id,min,warm:P.warm});
  if(nextId){practice(nextId);if(logged)toast(`Logged ${Math.max(1,min)} min of ${s?s.title:'that song'}`);return}

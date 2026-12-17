@@ -2,7 +2,7 @@
 
 A personal guitar practice web app: keep the tabs and chords of songs you like, warm up with scales, then play a song.
 
-**Version:** alpha 0.6
+**Version:** alpha 0.7
 
 **Open it:** https://valeriapetit.github.io/riff/
 
@@ -17,6 +17,7 @@ A personal guitar practice web app: keep the tabs and chords of songs you like, 
 - **Follow along:** a coral reading line marks where to read. Tap any line to start scrolling from it, tap again to pause. Songs that name their parts (Verse, Chorus) get jump buttons.
 - **Song player:** paste a Spotify song link when you edit a song and a small Spotify player shows above the tab. Press play and the tab scrolls; pause the song and it stops. The player comes from Spotify, so it may only play 30-second previews unless you are signed in to Spotify in that browser. Riff only stores the song ID.
 - **Full songs with Spotify:** sign in to Spotify (Premium needed) and Riff plays the whole song in your Spotify app, then follows it: play scrolls the tab, pause stops it. You make your own free app at developer.spotify.com and paste its Client ID once. Riff uses Spotify's sign-in with no secret, and keeps the sign-in only on your device. It is never put in backups. Spotify's developer mode lets up to five people use one Client ID.
+- **In-ear click:** turn on Click and the tab starts with a big 1, 2, 3, 4 count-in, then the click keeps going over the song with its own volume slider. Tap Click on the first beat of a bar to line it up with the song.
 - **Song packs:** paste a pack of songs in the same box to add them to your playlist. Your own songs stay, and songs you already have are skipped. Packs are made privately and are never stored in this repo.
 
 ## Privacy
