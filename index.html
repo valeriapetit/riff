@@ -101,6 +101,7 @@ textarea{min-height:240px;font-family:var(--mono);font-size:14px;line-height:1.4
 .sp{flex:none;margin:0 0 8px;border-radius:14px;overflow:hidden;min-height:80px}.sp iframe{display:block;width:100%;height:80px;border:0;border-radius:14px}
 .rp{display:flex;align-items:center;gap:8px;padding:8px 10px}.rp .bar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.14);cursor:pointer;position:relative}.rp .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--acc,#ff7a59);width:0}.rp #rpS{max-width:42%;overflow:hidden;text-overflow:ellipsis;display:inline-block;line-height:42px;font-size:13px}.dvl{display:flex;flex-direction:column;gap:8px;margin:10px 0}.dvl .btn{display:flex;justify-content:space-between;align-items:center;text-align:left}.dvl small{opacity:.7;font-weight:500}.rp output{font-variant-numeric:tabular-nums;min-width:44px;text-align:right;font-size:13px;opacity:.8}
 .spx{display:block;margin:6px auto 0;background:none;border:0;color:inherit;opacity:.75;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.yt{margin:8px 10px 0;padding:8px;border-radius:18px;flex:none}.ytv{width:min(100%,calc(30vh*16/9));aspect-ratio:16/9;margin:0 auto;border-radius:12px;overflow:hidden;background:#000}.ytv iframe,.ytv>div{width:100%;height:100%;border:0;display:block}.ytc{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:8px;justify-content:center}.ytc .pill,.ins .pill{min-height:34px;font-size:13px;padding:6px 12px}.ts{font:700 12px system-ui,sans-serif;background:var(--acc);color:var(--accInk);border:0;border-radius:6px;padding:1px 6px;margin-right:8px;vertical-align:1px;cursor:pointer}.ins{display:flex;gap:6px;overflow-x:auto;padding:8px 10px 0;flex:none}.lbx{flex:1;min-height:0;margin:8px 10px calc(10px + env(safe-area-inset-bottom));width:auto;font-size:16px;resize:none}
 .jump{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 2px;scrollbar-width:none;flex:none}
 .jump::-webkit-scrollbar{display:none}
 .jump .pill{flex:none;font-size:13px;padding:6px 12px;min-height:34px}
@@ -257,7 +258,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 1.0</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 1.1</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -293,6 +294,8 @@ function editSong(id){const s=id?getSong(id):null;
  <div><label class="f" for="fB">Tempo (BPM)</label><input class="in" id="fB" type="number" inputmode="numeric" min="30" max="240" value="${esc(s?s.bpm||'':'')}" placeholder="80"></div></div>
  <label class="f" for="fA">Artist (optional)</label><input class="in" id="fA" value="${esc(s?s.artist:'')}">
  <label class="f" for="fSp">Spotify link (optional)</label><input class="in" id="fSp" inputmode="url" autocapitalize="off" autocorrect="off" value="${s&&spId(s.spotify)?'https://open.spotify.com/track/'+s.spotify:''}" placeholder="In Spotify: Share, then Copy song link">
+ <label class="f" for="fYt">YouTube lesson link (optional)</label><input class="in" id="fYt" inputmode="url" autocapitalize="off" autocorrect="off" value="${s&&ytId(s.lesson)?'https://youtu.be/'+s.lesson:''}" placeholder="In YouTube: Share, then Copy link">
+ <button class="btn ghost" id="fL">Build from lesson: blank tab you fill in</button>
  <label class="f" for="fX">Tab or chords: paste them as plain text</label>
  <textarea id="fX" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Paste here. Chords over lyrics and e|---0--- tab lines both work.">${esc(s?s.text:'')}</textarea>
  <label class="file">Or open a .txt file<input type="file" id="fF" accept=".txt,text/plain"></label>
@@ -300,20 +303,70 @@ function editSong(id){const s=id?getSong(id):null;
  ${s?'<button class="btn ghost" id="fD">Delete song</button>':''}`);
  $('#fF').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{$('#fX').value=cleanPaste(t);if(!$('#fT').value)$('#fT').value=f.name.replace(/\.[^.]+$/,'')}).catch(()=>toast('That file could not be read'))};
  $('#fX').addEventListener('paste',()=>setTimeout(()=>{const x=$('#fX');x.value=cleanPaste(x.value)},0));
- $('#fS').onclick=()=>{const text=cleanPaste($('#fX').value).replace(/\s+$/,'');
-  if(!text.trim()){toast('Paste a tab or chords first');return}
+ const form=build=>{let text=cleanPaste($('#fX').value).replace(/\s+$/,'');
+  if(!text.trim()){if(!build){toast('Paste a tab or chords first, or tap Build from lesson');return}text=''}
   const title=$('#fT').value.trim()||((text.split('\n').find(l=>l.trim()&&!lineClass(l))||'New song').trim().slice(0,60));
+  const ytRaw=$('#fYt').value.trim(),lesson=ytId(ytRaw);if(ytRaw&&!lesson){toast(/share\.google|goo\.gl/.test(ytRaw)?'That is a Google share link. Open the video in YouTube, tap Share, then Copy link.':'That is not a YouTube link. In YouTube, tap Share, then Copy link.');return}
   const bpm=Math.min(240,Math.max(30,parseInt($('#fB').value)||80));
   const spRaw=$('#fSp').value.trim(),spotify=spId(spRaw);if(spRaw&&!spotify){toast('That is not a Spotify song link. In Spotify, tap Share, then Copy song link.');return}
-  if(s){Object.assign(s,{title,artist:$('#fA').value.trim(),text,bpm});if(spotify)s.spotify=spotify;else delete s.spotify}
-  else{const n={id:uid(),title,artist:$('#fA').value.trim(),text,bpm,speed:3};if(spotify)n.spotify=spotify;S.songs.push(n);S.lastSong=n.id}
-  save();closeSheet();if(view==='practice'&&s&&P)practice(s.id,{start:P.start,warm:P.warm});else{home();toast(s?'Saved':'Song added')}};
+  let r=s;if(s){Object.assign(s,{title,artist:$('#fA').value.trim(),text,bpm});if(spotify)s.spotify=spotify;else delete s.spotify}
+  else{r={id:uid(),title,artist:$('#fA').value.trim(),text,bpm,speed:3};if(spotify)r.spotify=spotify;S.songs.push(r);S.lastSong=r.id}
+  if(lesson)r.lesson=lesson;else delete r.lesson;save();closeSheet();return r};
+ $('#fS').onclick=()=>{const r=form(false);if(!r)return;if(view==='practice'&&s&&P)practice(s.id,{start:P.start,warm:P.warm});else{home();toast(s?'Saved':'Song added')}};
+ $('#fL').onclick=()=>{const r=form(true);if(r)lessonBuild(r.id)};
  const d=$('#fD');if(d)d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Tap again to delete for good';d.style.color='#e5484d';return}
   S.songs=S.songs.filter(x=>x!==s);if(S.lastSong===s.id)S.lastSong=S.songs[0]?.id;save();closeSheet();home();toast('Song deleted')}}
 
+/* ---------- YouTube lessons ---------- */
+const STAMP=/^\s*\[(\d{1,2}):(\d{2})\]\s?/;
+const unstamp=l=>String(l).replace(STAMP,'');
+const fmtS=t=>{t=Math.max(0,Math.floor(t||0));return '['+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')+']'};
+function lineHTML(l){const m=l.match(STAMP);return m?`<button class="ts" data-t="${+m[1]*60+ +m[2]}" aria-label="Play the lesson from ${m[1]}:${m[2]}">${m[1]}:${m[2]}</button>${esc(unstamp(l))}`:esc(l)}
+function ytId(v){v=String(v||'').trim();const m=v.match(/^([\w-]{11})$|(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/);return m?(m[1]||m[2]):''}
+const BLANK=['e','B','G','D','A','E'].map(s=>s+'|'+'-'.repeat(32)+'|').join('\n');
+const LESSON_T=`[Intro]\n${BLANK}\n\n[Verse]\n${BLANK}\n\n[Chorus]\n${BLANK}\n`;
+let YTP=null,ytQ=[];
+function ytApi(){return new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();ytQ.push(res);
+ if(!document.getElementById('ytApi')){window.onYouTubeIframeAPIReady=()=>{ytQ.splice(0).forEach(f=>f())};const sc=document.createElement('script');sc.id='ytApi';sc.src='https://www.youtube.com/iframe_api';sc.async=true;sc.onerror=()=>rej();document.head.appendChild(sc)}
+ setTimeout(rej,6000)})}
+function ytMount(box,id){ytStop();const host=document.createElement('div');box.appendChild(host);const me={id,p:null,ready:false,rate:1};YTP=me;
+ ytApi().then(()=>{if(YTP!==me)return;me.p=new YT.Player(host,{host:'https://www.youtube-nocookie.com',videoId:id,width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{me.ready=true;if(me.rate!==1)try{me.p.setPlaybackRate(me.rate)}catch(e){}}}})})
+ .catch(()=>{if(YTP!==me||me.p)return;me.plain=true;box.innerHTML=`<iframe title="YouTube lesson" src="https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`})}
+function ytTime(){try{return YTP&&YTP.ready?YTP.p.getCurrentTime()||0:null}catch(e){return null}}
+function ytSeek(t){if(YTP&&YTP.ready){try{YTP.p.seekTo(t,true);YTP.p.playVideo()}catch(e){}}else toast('The lesson is still loading')}
+function ytRate(r){if(!YTP)return;YTP.rate=r;if(YTP.ready)try{YTP.p.setPlaybackRate(r)}catch(e){}}
+function ytStop(){if(YTP){try{YTP.p&&YTP.p.destroy()}catch(e){}YTP=null}}
+function ytBox(s,build){return `<div class="yt glass" id="yt"><div class="ytv" id="ytV"></div><div class="ytc"><span class="small">Speed</span><button class="pill" data-r="0.5">0.5x</button><button class="pill" data-r="0.75">0.75x</button><button class="pill on" data-r="1">1x</button><button class="pill" id="ytS" aria-label="Save the lesson time on ${build?'the line you are writing':'the line on the reading line'}">${I.clock||''}Stamp line</button>${build?'':'<button class="pill" id="ytW">Write tab</button>'}</div></div>`}
+function ytWire(s){ytMount($('#ytV'),s.lesson);const c=$('#yt .ytc');
+ c.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;e.stopPropagation();c.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x===b));ytRate(+b.dataset.r);if(YTP&&YTP.plain)toast('Speed works once the lesson player loads')})}
+function stampText(text,i,t){const ls=text.split('\n');if(i<0||i>=ls.length)return text;ls[i]=fmtS(t)+' '+unstamp(ls[i]);return ls.join('\n')}
+function tabType(ta){const tabLine=l=>/^[eBGDAEbgdae]\s?\|/.test(unstamp(l));
+ const lineAt=i=>{const v=ta.value,a=v.lastIndexOf('\n',i-1)+1,b=v.indexOf('\n',i);return {a,l:v.slice(a,b<0?v.length:b)}};
+ ta.addEventListener('beforeinput',e=>{if(ta.selectionStart!==ta.selectionEnd)return;const i=ta.selectionStart,v=ta.value,{a,l}=lineAt(i);if(!tabLine(l))return;
+  if(e.inputType==='insertText'&&e.data&&e.data.length===1&&v[i]==='-'){e.preventDefault();ta.setRangeText(e.data,i,i+1,'end');ta.dispatchEvent(new Event('input'))}
+  else if(e.inputType==='deleteContentBackward'&&i>a&&/[0-9a-z\/\\~()^.*]/i.test(v[i-1])&&i-a>l.indexOf('|')+1){e.preventDefault();ta.setRangeText('-',i-1,i,'start');ta.dispatchEvent(new Event('input'))}})}
+function lessonBuild(id){const s=getSong(id);if(!s)return home();stopAll();view='build';S.lastSong=id;save();
+ if(!s.text||!s.text.trim()){s.text=LESSON_T;save()}
+ app.innerHTML=`<div class="pv lb"><div class="pbar glass"><button class="pill" id="lbB" aria-label="Back to the song">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>Build from lesson · saves as you type</span></div><button class="pill" id="lbD" style="background:var(--ink);color:#0b0d10">${I.check} Done</button></div>
+ ${s.lesson?ytBox(s,true):`<div class="yt glass"><label class="f" for="lbY">YouTube lesson link</label><div class="two"><input class="in" id="lbY" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="In YouTube: Share, then Copy link"><button class="pill on" id="lbG">Add</button></div></div>`}
+ <div class="ins"><button class="pill" data-i="tab">+ Tab lines</button><button class="pill" data-i="Verse">+ Verse</button><button class="pill" data-i="Chorus">+ Chorus</button><button class="pill" data-i="Bridge">+ Bridge</button></div>
+ <textarea class="lbx" id="lbX" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Your tab">${esc(s.text)}</textarea></div>`;
+ const ta=$('#lbX');tabType(ta);let tm=0;
+ const keep=()=>{clearTimeout(tm);tm=setTimeout(()=>{s.text=ta.value.replace(/\s+$/,'')+'\n';save()},300)};
+ ta.addEventListener('input',keep);
+ const ins=t=>{const v=ta.value;let i=v.indexOf('\n',ta.selectionEnd);if(i<0)i=v.length;while(i<v.length){const n=v.indexOf('\n',i+1),l=v.slice(i+1,n<0?v.length:n);if(!/^[eBGDAEbgdae]\s?\|/.test(unstamp(l)))break;i=n<0?v.length:n}
+  ta.setRangeText('\n'+t,i,i,'end');ta.focus();keep()};
+ $('.ins').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const k=b.dataset.i;ins(k==='tab'?BLANK:`\n[${k}]\n${BLANK}`)};
+ const out=()=>{clearTimeout(tm);s.text=ta.value.replace(/\s+$/,'')+'\n';save();practice(id)};
+ $('#lbB').onclick=out;$('#lbD').onclick=out;
+ if(s.lesson){ytWire(s);$('#ytS').onclick=()=>{const t=ytTime();if(t==null)return toast('Play the lesson first, then tap Stamp line');const i=ta.value.slice(0,ta.selectionStart).split('\n').length-1,p=ta.selectionStart-ta.value.lastIndexOf('\n',ta.selectionStart-1)-1;
+  const before=ta.value.split('\n')[i];ta.value=stampText(ta.value,i,t);const a=ta.value.split('\n').slice(0,i).join('\n').length+(i?1:0);ta.selectionStart=ta.selectionEnd=a+Math.max(0,p+ta.value.split('\n')[i].length-before.length);keep();toast('Stamped '+fmtS(t).slice(1,-1))}}
+ else $('#lbG').onclick=()=>{const raw=$('#lbY').value.trim(),y=ytId(raw);if(!y){toast(/share\.google|goo\.gl/.test(raw)?'That is a Google share link. Open the video in YouTube, tap Share, then Copy link.':'That is not a YouTube link. In YouTube, tap Share, then Copy link.');return}s.lesson=y;s.text=ta.value;save();lessonBuild(id)};
+ if(!S.tipLesson){S.tipLesson=1;save();setTimeout(()=>toast('Type numbers right on the dashes. Tap Stamp line to save the lesson time on a line.'),500)}}
+
 /* ---------- practice view ---------- */
 const CHORD=/^(?:[A-G](?:#|b)?(?:maj|min|m|dim|aug|sus|add|M)?\d{0,2}(?:sus\d|add\d{1,2}|b\d|#\d)*(?:\/[A-G](?:#|b)?)?|N\.?C\.?|\||-|x\d+|\(?x\d+\)?)$/;
-function lineClass(l){const t=l.trim();if(!t)return'';
+function lineClass(l){const t=unstamp(l).trim();if(!t)return'';
  if(/^[eBGDAEbgdae]\s?[|:]/.test(t)||/^[|\-0-9hpbr\/\\~x()]{6,}$/.test(t))return'tb';
  if(/^\[.*\]$/.test(t)||/^(verse|chorus|bridge|intro|outro|riff|solo|pre-chorus|refrain|couplet)(\s*\d+)?\s*:?$/i.test(t))return'sec';
  return t.split(/\s+/).every(w=>CHORD.test(w))?'ch':''}
@@ -322,14 +375,15 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  const idx=S.songs.indexOf(s),nxt=S.songs[idx+1];
  stopAll();view='practice';S.lastSong=id;save();
  P={id,start:opts.start||opts.warmStart||Date.now(),warm:!!(opts.warmStart||opts.warm),scroll:false,pos:0,last:0,raf:0,metro:false,bpm:s.bpm||80,speed:s.speed||3};
- const lines=s.text.split('\n'),secs=lines.map((l,i)=>({i,t:l.trim().replace(/^\[|\]$/g,'').replace(/:$/,'').trim()})).filter(x=>lineClass(lines[x.i])==='sec'&&x.t).map(x=>({i:x.i,t:x.t.length>18?x.t.slice(0,17)+'…':x.t.replace(/^./,c=>c.toUpperCase())}));
+ const lines=s.text.split('\n'),secs=lines.map((l,i)=>({i,t:unstamp(l).trim().replace(/^\[|\]$/g,'').replace(/:$/,'').trim()})).filter(x=>lineClass(lines[x.i])==='sec'&&x.t).map(x=>({i:x.i,t:x.t.length>18?x.t.slice(0,17)+'…':x.t.replace(/^./,c=>c.toUpperCase())}));
  app.innerHTML=`<div class="pv">
  <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${idx+1} of ${S.songs.length}${s.artist?' · '+esc(s.artist):' · tap a line to start there'}</span></div><button class="pill" id="pC">Chords</button><button class="pill" id="pE">Edit</button></div>
  ${P.warm?`<div class="banner glass"><i></i>Warm-up done. Now your song.</div>`:''}
  ${s.cues&&s.cues.length?'<div class="cue glass" id="cue"></div>':''}
  ${secs.length>1?`<nav class="jump" id="jump" aria-label="Jump to a part">${secs.map((x,k)=>`<button class="pill" data-j="${x.i}">${esc(x.t)}</button>`).join('')}</nav>`:''}
  ${spId(s.spotify)?(spSignedIn()?`<div class="sp glass rp" id="sp"><button class="pill on" id="rpP" aria-label="Play the song">${I.play} Song</button><div class="bar" id="rpB" role="slider" aria-label="Song position"><i id="rpF"></i></div><output id="rpT">0:00</output><button class="pill" id="rpS" aria-label="Choose where Spotify plays">${esc(rpLabel())}</button></div>`:'<div class="sp glass" id="sp"></div>'):''}
- <div class="sw"><div class="rline" id="rline" aria-hidden="true"></div><main class="sheet" id="sheet" style="font-size:${S.size}px" aria-label="Song">${lines.map((l,i)=>`<div class="${lineClass(l)}" data-l="${i}">${esc(l)}</div>`).join('')}<div class="end">End of song.${nxt?'':' Tap Done to log it.'}</div>${nxt?`<button class="btn" id="pN2" style="max-width:420px;margin:14px auto 0;font-family:system-ui,sans-serif">Next: ${esc(nxt.title)}</button>`:''}</main></div>
+ ${ytId(s.lesson)?ytBox(s,false):''}
+ <div class="sw"><div class="rline" id="rline" aria-hidden="true"></div><main class="sheet" id="sheet" style="font-size:${S.size}px" aria-label="Song">${lines.map((l,i)=>`<div class="${lineClass(l)}" data-l="${i}">${lineHTML(l)}</div>`).join('')}<div class="end">End of song.${nxt?'':' Tap Done to log it.'}</div>${nxt?`<button class="btn" id="pN2" style="max-width:420px;margin:14px auto 0;font-family:system-ui,sans-serif">Next: ${esc(nxt.title)}</button>`:''}</main></div>
  <div class="ctl glass">
   <div class="grp"><button class="pill on" id="pS" aria-label="Start scrolling">${I.play} Scroll</button><input type="range" id="pV" min="1" max="10" value="${P.speed}" aria-label="Scroll speed"></div>
   <span class="sep"></span>
@@ -341,7 +395,7 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  const el=$('#sheet');
  readSetup();
  el.addEventListener('scroll',()=>{if(Math.abs(el.scrollTop-P.pos)>3)P.pos=el.scrollTop;markCur()},{passive:true});
- el.onclick=e=>{if(P.counting){countStop();return}if(P.scroll){setScroll(false);spPause();return}const d=e.target.closest('[data-l]');if(d){goLine(d);startTab()}};
+ el.onclick=e=>{const ts=e.target.closest('.ts');if(ts){const d=ts.closest('[data-l]');if(P.scroll)setScroll(false);if(d)goLine(d);ytSeek(+ts.dataset.t);return}if(P.counting){countStop();return}if(P.scroll){setScroll(false);spPause();return}const d=e.target.closest('[data-l]');if(d){goLine(d);startTab()}};
  const jb=$('#jump');if(jb)jb.onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;const d=el.querySelector(`[data-l="${b.dataset.j}"]`);if(d)goLine(d)};
  addEventListener('resize',readSetup);
  if(!S.tipLine){S.tipLine=1;save();setTimeout(()=>toast('Tap a line to start there. Tap again to pause.'),400)}
@@ -361,6 +415,9 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  if(nxt){const go=e=>{e.stopPropagation();leave(true,nxt.id)};$('#pN').onclick=go;$('#pN2').onclick=go}
  $('#pC').onclick=()=>cueSheet(s);if(s.cues&&s.cues.length)cueShow(s);
  if(spId(s.spotify)){if(spSignedIn())rpMount(spId(s.spotify));else{spMount(spId(s.spotify));const x=document.createElement('button');x.className='spx';x.textContent='Only a preview? Sign in to Spotify for the full song';x.onclick=e=>{e.stopPropagation();spSheet()};$('#sp').after(x)}}
+ if(ytId(s.lesson)){ytWire(s);$('#ytW').onclick=()=>lessonBuild(id);
+  $('#ytS').onclick=()=>{const t=ytTime();if(t==null)return toast('Play the lesson first, then tap Stamp line');const d=el.querySelector('.cur');if(!d)return toast('Tap a line first');const i=+d.dataset.l;
+   s.text=stampText(s.text,i,t);save();const l=s.text.split('\n')[i];d.innerHTML=lineHTML(l);d.className=(lineClass(l)+' cur').trim();toast('Stamped '+fmtS(t).slice(1,-1)+'. Tap the time to jump back.')}}
  awake(true)}
 function spId(v){const m=String(v||'').match(/^([A-Za-z0-9]{22})$|open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})|spotify:track:([A-Za-z0-9]{22})/);return m?(m[1]||m[2]||m[3]):''}
 let SP=null,spApi=null,spWait=[];
@@ -460,7 +517,7 @@ function countStop(){if(!P)return;P.counting=false;M.cb=null;const c=$('#ci');if
 /* ---------- chord cues: tap along once, then Riff shows the next chord a beat early ---------- */
 function songTime(){if(RP&&RP.dur)return RP.pos+(RP.playing?Date.now()-RP.at:0);if(SP&&SP.at)return SP.pos+(SP.run?Date.now()-SP.at:0);return null}
 function songRunning(){return !!((RP&&RP.playing)||(SP&&SP.run))}
-function chordsIn(text){const out=[];text.split('\n').forEach(l=>{const w=l.trim().split(/[\s,]+/).filter(Boolean);if(w.length&&w.every(x=>CHORD.test(x)))w.forEach(x=>{if(!out.includes(x))out.push(x)})});return out.slice(0,10)}
+function chordsIn(text){const out=[];text.split('\n').forEach(l=>{const w=unstamp(l).trim().split(/[\s,]+/).filter(Boolean);if(w.length&&w.every(x=>CHORD.test(x)))w.forEach(x=>{if(!out.includes(x))out.push(x)})});return out.slice(0,10)}
 function cueBox(){let b=$('#cue');if(!b){b=document.createElement('div');b.id='cue';b.className='cue glass';const j=$('#jump')||$('.sw');j.before(b)}return b}
 function cueShow(s){const b=cueBox();b.className='cue glass';b.innerHTML='<span class="now" id="cuN">·</span><span class="nx" id="cuX">Play the song to see chord cues</span>';
  const pid=P.id,cues=s.cues;
@@ -610,7 +667,7 @@ function finishWarm(){const song=getSong(W.song),min=Math.max(1,Math.round((Date
  $('#fGo').onclick=go;
  $('#fHome').onclick=()=>{clearInterval(W.t);logIt({d:today(),song:null,min,warm:true,only:true});home();toast(`Logged ${min} min of warm-up`)}}
 
-function stopAll(){recCancel();vStop();V=null;spDestroy();stopMetro();if(P){P.scroll=false;P=null}if(W&&W.t)clearInterval(W.t);awake(false)}
+function stopAll(){ytStop();recCancel();vStop();V=null;spDestroy();stopMetro();if(P){P.scroll=false;P=null}if(W&&W.t)clearInterval(W.t);awake(false)}
 
 /* ---------- tuner ---------- */
 const STR=[['E',82.41,'low'],['A',110],['D',146.83],['G',196],['B',246.94],['e',329.63,'high']];
@@ -661,7 +718,7 @@ function backup(){const data=JSON.stringify({songs:S.songs,log:S.log,warm:S.warm
  <button class="btn ghost" id="bGo">Restore or add</button>`);
  $('#bC').onclick=()=>{try{navigator.clipboard.writeText(data).then(()=>toast('Backup copied'),()=>{$('#bR').value=data;toast('Copy blocked here, so it is in the box below')})}catch(e){$('#bR').value=data}};
  $('#bGo').onclick=()=>{try{const d=JSON.parse($('#bR').value);if(!Array.isArray(d.songs))throw 0;
-  if(d.riff==='songs'){const have=new Set(S.songs.map(x=>x.id));let n=0;d.songs.forEach(x=>{if(x&&x.id&&typeof x.text==='string'&&!have.has(x.id)){S.songs.push({id:String(x.id),title:String(x.title||'Song').slice(0,80),artist:String(x.artist||'').slice(0,80),text:x.text,bpm:Math.min(240,Math.max(30,parseInt(x.bpm)||80)),speed:3,...(spId(x.spotify)?{spotify:spId(x.spotify)}:{})});n++}});save();closeSheet();home();toast(n?`Added ${n} songs`:'Those songs are already here');return}
+  if(d.riff==='songs'){const have=new Set(S.songs.map(x=>x.id));let n=0;d.songs.forEach(x=>{if(x&&x.id&&typeof x.text==='string'&&!have.has(x.id)){S.songs.push({id:String(x.id),title:String(x.title||'Song').slice(0,80),artist:String(x.artist||'').slice(0,80),text:x.text,bpm:Math.min(240,Math.max(30,parseInt(x.bpm)||80)),speed:3,...(spId(x.spotify)?{spotify:spId(x.spotify)}:{}),...(ytId(x.lesson)?{lesson:ytId(x.lesson)}:{})});n++}});save();closeSheet();home();toast(n?`Added ${n} songs`:'Those songs are already here');return}
   S=Object.assign(fresh(),d,{warm:Object.assign(fresh().warm,d.warm||{})});save();closeSheet();home();toast(`Restored ${S.songs.length} songs`)}catch(e){toast('That is not a Riff backup')}}}
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(view==='practice'||view==='warm'))awake(true)});
