@@ -98,6 +98,7 @@ textarea{min-height:240px;font-family:var(--mono);font-size:14px;line-height:1.4
 .rline{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--acc);opacity:.55;pointer-events:none;z-index:2}
 .rline::before{content:'';position:absolute;left:6px;top:-7px;border:6px solid transparent;border-left:9px solid var(--acc)}
 .sheet div.cur{background:rgba(255,122,89,.16)}
+.sp{flex:none;margin:0 0 8px;border-radius:14px;overflow:hidden;min-height:80px}.sp iframe{display:block;width:100%;height:80px;border:0;border-radius:14px}
 .jump{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 2px;scrollbar-width:none;flex:none}
 .jump::-webkit-scrollbar{display:none}
 .jump .pill{flex:none;font-size:13px;padding:6px 12px;min-height:34px}
@@ -247,7 +248,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 0.4</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 0.5</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -282,6 +283,7 @@ function editSong(id){const s=id?getSong(id):null;
  <div class="two"><div><label class="f" for="fT">Title</label><input class="in" id="fT" value="${esc(s?s.title:'')}" placeholder="Leave empty to use the first line"></div>
  <div><label class="f" for="fB">Tempo (BPM)</label><input class="in" id="fB" type="number" inputmode="numeric" min="30" max="240" value="${esc(s?s.bpm||'':'')}" placeholder="80"></div></div>
  <label class="f" for="fA">Artist (optional)</label><input class="in" id="fA" value="${esc(s?s.artist:'')}">
+ <label class="f" for="fSp">Spotify link (optional)</label><input class="in" id="fSp" inputmode="url" autocapitalize="off" autocorrect="off" value="${s&&spId(s.spotify)?'https://open.spotify.com/track/'+s.spotify:''}" placeholder="In Spotify: Share, then Copy song link">
  <label class="f" for="fX">Tab or chords: paste them as plain text</label>
  <textarea id="fX" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Paste here. Chords over lyrics and e|---0--- tab lines both work.">${esc(s?s.text:'')}</textarea>
  <label class="file">Or open a .txt file<input type="file" id="fF" accept=".txt,text/plain"></label>
@@ -293,8 +295,9 @@ function editSong(id){const s=id?getSong(id):null;
   if(!text.trim()){toast('Paste a tab or chords first');return}
   const title=$('#fT').value.trim()||((text.split('\n').find(l=>l.trim()&&!lineClass(l))||'New song').trim().slice(0,60));
   const bpm=Math.min(240,Math.max(30,parseInt($('#fB').value)||80));
-  if(s)Object.assign(s,{title,artist:$('#fA').value.trim(),text,bpm});
-  else{const n={id:uid(),title,artist:$('#fA').value.trim(),text,bpm,speed:3};S.songs.push(n);S.lastSong=n.id}
+  const spRaw=$('#fSp').value.trim(),spotify=spId(spRaw);if(spRaw&&!spotify){toast('That is not a Spotify song link. In Spotify, tap Share, then Copy song link.');return}
+  if(s){Object.assign(s,{title,artist:$('#fA').value.trim(),text,bpm});if(spotify)s.spotify=spotify;else delete s.spotify}
+  else{const n={id:uid(),title,artist:$('#fA').value.trim(),text,bpm,speed:3};if(spotify)n.spotify=spotify;S.songs.push(n);S.lastSong=n.id}
   save();closeSheet();if(view==='practice'&&s&&P)practice(s.id,{start:P.start,warm:P.warm});else{home();toast(s?'Saved':'Song added')}};
  const d=$('#fD');if(d)d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Tap again to delete for good';d.style.color='#e5484d';return}
   S.songs=S.songs.filter(x=>x!==s);if(S.lastSong===s.id)S.lastSong=S.songs[0]?.id;save();closeSheet();home();toast('Song deleted')}}
@@ -315,6 +318,7 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${idx+1} of ${S.songs.length}${s.artist?' · '+esc(s.artist):' · tap a line to start there'}</span></div><button class="pill" id="pE">Edit</button></div>
  ${P.warm?`<div class="banner glass"><i></i>Warm-up done. Now your song.</div>`:''}
  ${secs.length>1?`<nav class="jump" id="jump" aria-label="Jump to a part">${secs.map((x,k)=>`<button class="pill" data-j="${x.i}">${esc(x.t)}</button>`).join('')}</nav>`:''}
+ ${spId(s.spotify)?'<div class="sp glass" id="sp"></div>':''}
  <div class="sw"><div class="rline" id="rline" aria-hidden="true"></div><main class="sheet" id="sheet" style="font-size:${S.size}px" aria-label="Song">${lines.map((l,i)=>`<div class="${lineClass(l)}" data-l="${i}">${esc(l)}</div>`).join('')}<div class="end">End of song.${nxt?'':' Tap Done to log it.'}</div>${nxt?`<button class="btn" id="pN2" style="max-width:420px;margin:14px auto 0;font-family:system-ui,sans-serif">Next: ${esc(nxt.title)}</button>`:''}</main></div>
  <div class="ctl glass">
   <div class="grp"><button class="pill on" id="pS" aria-label="Start scrolling">${I.play} Scroll</button><input type="range" id="pV" min="1" max="10" value="${P.speed}" aria-label="Scroll speed"></div>
@@ -327,11 +331,11 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  const el=$('#sheet');
  readSetup();
  el.addEventListener('scroll',()=>{if(Math.abs(el.scrollTop-P.pos)>3)P.pos=el.scrollTop;markCur()},{passive:true});
- el.onclick=e=>{if(P.scroll){setScroll(false);return}const d=e.target.closest('[data-l]');if(d){goLine(d);setScroll(true)}};
+ el.onclick=e=>{if(P.scroll){setScroll(false);spPause();return}const d=e.target.closest('[data-l]');if(d){goLine(d);setScroll(true)}};
  const jb=$('#jump');if(jb)jb.onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;const d=el.querySelector(`[data-l="${b.dataset.j}"]`);if(d)goLine(d)};
  addEventListener('resize',readSetup);
  if(!S.tipLine){S.tipLine=1;save();setTimeout(()=>toast('Tap a line to start there. Tap again to pause.'),400)}
- $('#pS').onclick=()=>setScroll(!P.scroll);
+ $('#pS').onclick=()=>{if(P.scroll)spPause();setScroll(!P.scroll)};
  $('#pV').oninput=e=>{P.speed=+e.target.value;s.speed=P.speed;save()};
  $('#pM').onclick=()=>setClick(!P.metro);
  const bump=d=>{P.bpm=Math.min(240,Math.max(30,P.bpm+d));s.bpm=P.bpm;save();$('#pBpm').textContent=P.bpm+' BPM';if(P.metro)M.bpm=P.bpm};
@@ -341,7 +345,26 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  $('#pE').onclick=()=>{setScroll(false);editSong(id)};
  $('#pB').onclick=()=>leave(false);$('#pD').onclick=()=>leave(true);
  if(nxt){const go=e=>{e.stopPropagation();leave(true,nxt.id)};$('#pN').onclick=go;$('#pN2').onclick=go}
+ if(spId(s.spotify))spMount(spId(s.spotify));
  awake(true)}
+function spId(v){const m=String(v||'').match(/^([A-Za-z0-9]{22})$|open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})|spotify:track:([A-Za-z0-9]{22})/);return m?(m[1]||m[2]||m[3]):''}
+let SP=null,spApi=null,spWait=[];
+function spLoad(cb){if(spApi)return cb(spApi);spWait.push(cb);if(spWait.length>1)return;
+ window.onSpotifyIframeApiReady=api=>{spApi=api;const w=spWait;spWait=[];w.forEach(f=>f(api))};
+ const sc=document.createElement('script');sc.src='https://open.spotify.com/embed/iframe-api/v1';sc.async=true;sc.onerror=()=>{const w=spWait;spWait=[];w.forEach(f=>f(null))};document.head.appendChild(sc)}
+function spPlain(box,id){box.innerHTML=`<iframe title="Spotify player" src="https://open.spotify.com/embed/track/${id}?utm_source=generator" allow="encrypted-media; clipboard-write; autoplay" loading="lazy"></iframe>`}
+function spMount(id){const box=$('#sp');if(!box)return;const pid=P&&P.id;let done=false;
+ const t=setTimeout(()=>{if(!done&&$('#sp')===box){done=true;spPlain(box,id)}},5000);
+ spLoad(api=>{if(done||!P||P.id!==pid||$('#sp')!==box)return;done=true;clearTimeout(t);if(!api)return spPlain(box,id);
+  const host=document.createElement('div');box.appendChild(host);
+  api.createController(host,{uri:'spotify:track:'+id,width:'100%',height:80},c=>{if(!P||P.id!==pid){try{c.destroy()}catch(e){}return}
+   SP={c,paused:true,quiet:0};
+   c.addListener('playback_update',e=>{const d=e&&e.data;if(!d||!SP||SP.c!==c)return;const p=!!d.isPaused;if(p===SP.paused)return;SP.paused=p;
+    if(Date.now()<SP.quiet)return;
+    if(!p&&P&&!P.scroll){const cur=$('#sheet .cur');if(!cur&&!S.tipSp){S.tipSp=1;save();toast('The tab scrolls while the song plays. Tap a line first to start from there.')}setScroll(true)}
+    else if(p&&P&&P.scroll)setScroll(false)})})})}
+function spPause(){if(SP&&!SP.paused){SP.quiet=Date.now()+800;try{SP.c.pause()}catch(e){}}}
+function spDestroy(){if(SP){try{SP.c.destroy()}catch(e){}SP=null}}
 function readY(el){return Math.round(el.clientHeight*.3)}
 function readSetup(){const el=$('#sheet'),r=$('#rline');if(!el||!r)return;const lh=parseFloat(getComputedStyle(el).fontSize)*1.5;
  el.style.paddingTop=Math.max(0,readY(el)-lh/2)+'px';r.style.top=readY(el)+'px';markCur()}
@@ -431,7 +454,7 @@ function finishWarm(){const song=getSong(W.song),min=Math.max(1,Math.round((Date
  $('#fGo').onclick=go;
  $('#fHome').onclick=()=>{clearInterval(W.t);logIt({d:today(),song:null,min,warm:true,only:true});home();toast(`Logged ${min} min of warm-up`)}}
 
-function stopAll(){stopMetro();if(P){P.scroll=false;P=null}if(W&&W.t)clearInterval(W.t);awake(false)}
+function stopAll(){spDestroy();stopMetro();if(P){P.scroll=false;P=null}if(W&&W.t)clearInterval(W.t);awake(false)}
 
 /* ---------- tuner ---------- */
 const STR=[['E',82.41,'low'],['A',110],['D',146.83],['G',196],['B',246.94],['e',329.63,'high']];
@@ -482,7 +505,7 @@ function backup(){const data=JSON.stringify({songs:S.songs,log:S.log,warm:S.warm
  <button class="btn ghost" id="bGo">Restore or add</button>`);
  $('#bC').onclick=()=>{try{navigator.clipboard.writeText(data).then(()=>toast('Backup copied'),()=>{$('#bR').value=data;toast('Copy blocked here, so it is in the box below')})}catch(e){$('#bR').value=data}};
  $('#bGo').onclick=()=>{try{const d=JSON.parse($('#bR').value);if(!Array.isArray(d.songs))throw 0;
-  if(d.riff==='songs'){const have=new Set(S.songs.map(x=>x.id));let n=0;d.songs.forEach(x=>{if(x&&x.id&&typeof x.text==='string'&&!have.has(x.id)){S.songs.push({id:String(x.id),title:String(x.title||'Song').slice(0,80),artist:String(x.artist||'').slice(0,80),text:x.text,bpm:Math.min(240,Math.max(30,parseInt(x.bpm)||80)),speed:3});n++}});save();closeSheet();home();toast(n?`Added ${n} songs`:'Those songs are already here');return}
+  if(d.riff==='songs'){const have=new Set(S.songs.map(x=>x.id));let n=0;d.songs.forEach(x=>{if(x&&x.id&&typeof x.text==='string'&&!have.has(x.id)){S.songs.push({id:String(x.id),title:String(x.title||'Song').slice(0,80),artist:String(x.artist||'').slice(0,80),text:x.text,bpm:Math.min(240,Math.max(30,parseInt(x.bpm)||80)),speed:3,...(spId(x.spotify)?{spotify:spId(x.spotify)}:{})});n++}});save();closeSheet();home();toast(n?`Added ${n} songs`:'Those songs are already here');return}
   S=Object.assign(fresh(),d,{warm:Object.assign(fresh().warm,d.warm||{})});save();closeSheet();home();toast(`Restored ${S.songs.length} songs`)}catch(e){toast('That is not a Riff backup')}}}
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(view==='practice'||view==='warm'))awake(true)});
