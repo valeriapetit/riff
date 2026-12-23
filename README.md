@@ -2,7 +2,7 @@
 
 A personal guitar practice web app: keep the tabs and chords of songs you like, warm up with scales, then play a song.
 
-**Version:** alpha 1.4
+**Version:** alpha 1.5
 
 **Open it:** https://valeriapetit.github.io/riff/
 
@@ -22,6 +22,7 @@ A personal guitar practice web app: keep the tabs and chords of songs you like, 
 - **Home screen:** Riff can sit on your iPad or iPhone home screen with its own guitar-pick icon and open full screen. The steps are at the bottom of the main screen. A home-screen Riff keeps its own songs, so move them over once with Back up or restore.
 - **Find tabs online:** in Add or Edit, the Find tabs online link opens a private DuckDuckGo search for the song's tab. You pick one and paste it. Riff never downloads tabs by itself.
 - **Key and capo:** the Key pill on a song moves the chords up or down, or shows the shapes to play with a capo (same sound, easier shapes). Riff can suggest the easiest capo fret. Only the chords on screen change; your saved tab stays as written, and tab lines with fret numbers don't move.
+- **Loop a part:** on songs with parts like [Verse] or [Chorus], tap Loop at the start of the part buttons and the part you are on repeats while it scrolls. Tap another part to loop that one, or Loop again to stop. The Spotify song pauses while you loop, because it can't jump back with the tab; the click keeps going.
 - **In-ear click:** turn on Click and the tab starts with a big 1, 2, 3, 4 count-in, then the click keeps going over the song with its own volume slider. Tap Click on the first beat of a bar to line it up with the song.
 - **Chord cues (Tap along):** tap Chords, play the song once and tap each chord as it changes. After that, Riff shows the chord you're on and the next one, big, a beat before it comes. Cues are saved only on your device.
 - **Voice guide track:** during Tap along you can also record your voice, like counting 1, 2, 3, 4 or calling the changes. It plays back in time with the song, with its own volume. Wear headphones while recording. The recording stays only on your device and is never in backups.

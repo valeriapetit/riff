@@ -10,6 +10,7 @@
 *{box-sizing:border-box;min-width:0}
 .hs{padding:14px 16px;margin:18px 0 0}.hs summary{cursor:pointer;font-weight:600;list-style:none}.hs summary::-webkit-details-marker{display:none}.hs summary::after{content:' ›';color:var(--mute)}.hs[open] summary::after{content:' ⌄'}.hs ol{margin:10px 0 0;padding-left:20px}.hs li{margin:4px 0}.hs .btn{margin-top:8px}
 .stp{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.stp output{min-width:140px;text-align:center;font-weight:700}.kx{color:var(--chord);font-family:var(--mono)}
+.jump .lp{flex:none}.jump .pill.lp.lon{background:transparent;color:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .lbl2{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.lbl2 .link{white-space:nowrap}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"SF Pro Text",sans-serif;overflow-x:clip;min-height:100vh}
@@ -263,7 +264,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 1.4</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 1.5</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -416,13 +417,13 @@ let P=null;
 function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  const idx=S.songs.indexOf(s),nxt=S.songs[idx+1];
  stopAll();view='practice';S.lastSong=id;save();
- P={id,start:opts.start||opts.warmStart||Date.now(),warm:!!(opts.warmStart||opts.warm),scroll:false,pos:0,last:0,raf:0,metro:false,bpm:s.bpm||80,speed:s.speed||3};
+ P={loop:null,id,start:opts.start||opts.warmStart||Date.now(),warm:!!(opts.warmStart||opts.warm),scroll:false,pos:0,last:0,raf:0,metro:false,bpm:s.bpm||80,speed:s.speed||3};
  const lines=s.text.split('\n'),secs=lines.map((l,i)=>({i,t:unstamp(l).trim().replace(/^\[|\]$/g,'').replace(/:$/,'').trim()})).filter(x=>lineClass(lines[x.i])==='sec'&&x.t).map(x=>({i:x.i,t:x.t.length>18?x.t.slice(0,17)+'…':x.t.replace(/^./,c=>c.toUpperCase())}));
  app.innerHTML=`<div class="pv">
  <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${idx+1} of ${S.songs.length}${s.artist?' · '+esc(s.artist):' · tap a line to start there'}</span></div><button class="pill${s.key||s.capo?' on':''}" id="pK" aria-label="Key and capo">${esc(keyLabel(s))}</button><button class="pill" id="pC">Chords</button><button class="pill" id="pE">Edit</button></div>
  ${P.warm?`<div class="banner glass"><i></i>Warm-up done. Now your song.</div>`:''}
  ${s.cues&&s.cues.length?'<div class="cue glass" id="cue"></div>':''}
- ${secs.length>1?`<nav class="jump" id="jump" aria-label="Jump to a part">${secs.map((x,k)=>`<button class="pill" data-j="${x.i}">${esc(x.t)}</button>`).join('')}</nav>`:''}
+ ${secs.length>1?`<nav class="jump" id="jump" aria-label="Jump to a part"><button class="pill lp" id="pL" aria-pressed="false" aria-label="Loop the part you are on">↻ Loop</button>${secs.map((x,k)=>`<button class="pill" data-j="${x.i}">${esc(x.t)}</button>`).join('')}</nav>`:''}
  ${spId(s.spotify)?(spSignedIn()?`<div class="sp glass rp" id="sp"><button class="pill on" id="rpP" aria-label="Play the song">${I.play} Song</button><div class="bar" id="rpB" role="slider" aria-label="Song position"><i id="rpF"></i></div><output id="rpT">0:00</output><button class="pill" id="rpS" aria-label="Choose where Spotify plays">${esc(rpLabel())}</button></div>`:'<div class="sp glass" id="sp"></div>'):''}
  ${ytId(s.lesson)?ytBox(s,false):''}
  <div class="sw"><div class="rline" id="rline" aria-hidden="true"></div><main class="sheet" id="sheet" style="font-size:${S.size}px" aria-label="Song">${lines.map((l,i)=>`<div class="${lineClass(l)}" data-l="${i}">${lineHTML(trLine(l,keyShift(s)))}</div>`).join('')}<div class="end">End of song.${nxt?'':' Tap Done to log it.'}</div>${nxt?`<button class="btn" id="pN2" style="max-width:420px;margin:14px auto 0;font-family:system-ui,sans-serif">Next: ${esc(nxt.title)}</button>`:''}</main></div>
@@ -438,7 +439,8 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  readSetup();
  el.addEventListener('scroll',()=>{if(Math.abs(el.scrollTop-P.pos)>3)P.pos=el.scrollTop;markCur()},{passive:true});
  el.onclick=e=>{const ts=e.target.closest('.ts');if(ts){const d=ts.closest('[data-l]');if(P.scroll)setScroll(false);if(d)goLine(d);ytSeek(+ts.dataset.t);return}if(P.counting){countStop();return}if(P.scroll){setScroll(false);spPause();return}const d=e.target.closest('[data-l]');if(d){goLine(d);startTab()}};
- const jb=$('#jump');if(jb)jb.onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;const d=el.querySelector(`[data-l="${b.dataset.j}"]`);if(d)goLine(d)};
+ P.secs=secs.map(x=>x.i);
+ const jb=$('#jump');if(jb)jb.onclick=e=>{if(e.target.closest('#pL'))return loopToggle();const b=e.target.closest('[data-j]');if(!b)return;const d=el.querySelector(`[data-l="${b.dataset.j}"]`);if(d){goLine(d);if(P.loop)loopSet(+b.dataset.j)}};
  addEventListener('resize',readSetup);
  if(!S.tipLine){S.tipLine=1;save();setTimeout(()=>toast('Tap a line to start there. Tap again to pause.'),400)}
  $('#pS').onclick=()=>{if(P.counting)return countStop();if(P.scroll){spPause();setScroll(false)}else startTab()};
@@ -646,8 +648,19 @@ function setScroll(on){if(!P)return;P.scroll=on;const b=$('#pS');if(b){b.innerHT
  if(on&&!P.raf){P.last=0;const el=$('#sheet');P.pos=el.scrollTop;P.raf=requestAnimationFrame(loop)}}
 function loop(t){const el=$('#sheet');if(!P||!el||!P.scroll){if(P)P.raf=0;return}
  const dt=P.last?Math.min(.1,(t-P.last)/1000):0;P.last=t;P.pos+=dt*P.speed*6*(S.size/20);el.scrollTop=P.pos;
+ if(P.loop){const b=P.loop.b==null?null:el.querySelector(`[data-l="${P.loop.b}"]`);if((b&&el.scrollTop+readY(el)>=b.offsetTop)||(!b&&el.scrollTop+el.clientHeight>=el.scrollHeight-2)){loopWrap();P.raf=requestAnimationFrame(loop);return}}
  if(el.scrollTop+el.clientHeight>=el.scrollHeight-2){P.raf=0;setScroll(false);return}
  P.raf=requestAnimationFrame(loop)}
+/* ---------- loop one part (RIFF-7) ---------- */
+function loopSet(a){if(!P||!P.secs)return;const k=P.secs.indexOf(a);if(k<0)return;P.loop={a,b:P.secs[k+1]==null?null:P.secs[k+1]};
+ const name=($(`#jump [data-j="${a}"]`)||{}).textContent||'this part',b=$('#pL');if(b){b.textContent='↻ Looping '+name;b.classList.add('lon');b.setAttribute('aria-pressed','true')}}
+function loopToggle(){const b=$('#pL');if(P.loop){P.loop=null;if(b){b.textContent='↻ Loop';b.classList.remove('lon');b.setAttribute('aria-pressed','false')}toast('Loop off');return}
+ const el=$('#sheet'),cur=el&&el.querySelector('.cur'),at=cur?+cur.dataset.l:0;let a=P.secs[0];P.secs.forEach(i=>{if(i<=at)a=i});
+ loopSet(a);const d=el.querySelector(`[data-l="${a}"]`);if(d&&(!cur||+cur.dataset.l<a))goLine(d);
+ if(!S.tipLoop){S.tipLoop=1;save();toast('This part repeats while it scrolls. Tap another part to loop that one.')}}
+function loopWrap(){const el=$('#sheet'),d=el&&el.querySelector(`[data-l="${P.loop.a}"]`);if(!d)return;goLine(d);
+ if(songOn()){spPause();toast('The song pauses while you loop, because it can\'t jump back with the tab. The click keeps going.')}
+ const ts=d.querySelector('.ts');if(ts&&YTP&&YTP.ready){try{if(YTP.p.getPlayerState()===1)ytSeek(+ts.dataset.t)}catch(e){}}}
 function setClick(on){if(!on)countStop();P.metro=on;const b=$('#pM');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(on)startMetro(P.bpm,null);else stopMetro()}
 function leave(done,nextId){const s=getSong(P.id),min=Math.round((Date.now()-P.start)/60000);
  const logged=logIt({d:today(),song:P.id,min,warm:P.warm});
