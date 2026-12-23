@@ -2,7 +2,7 @@
 
 A personal guitar practice web app: keep the tabs and chords of songs you like, warm up with scales, then play a song.
 
-**Version:** alpha 1.9
+**Version:** alpha 2.0
 
 **Open it:** https://valeriapetit.github.io/riff/
 
@@ -27,6 +27,7 @@ A personal guitar practice web app: keep the tabs and chords of songs you like, 
 - **Play along:** on songs with tab lines (e|---0---), the Play along button opens a note lane of our own design: each note slides toward a line on its string, in time with the click, after four count-in clicks. It starts from the part you are reading, and − and + change the speed. Tabs don't store rhythm, so notes are spaced the way they are written. Listening to your guitar and scoring hits needs the amp adapter (RIFF-15) and is not built.
 - **Backing track:** in Edit, choose an audio file you own, like a backing track or a song with the guitar removed using free open-source stem separation on a computer. A Track player shows on the song: play starts the tab scrolling, tapping the tab pauses both, and 1x, 0.75x and 0.5x keep the pitch. The file stays on this device only and is never in backups.
 - **Amp:** plug a guitar cable into the iPhone or iPad, wear headphones and tap Amp. Five sounds named by style (Clean, Warm crunch, Punk crunch, 90s grunge fuzz, 60s fuzz) with Drive, Tone and Volume, all made in the browser with Web Audio. The amp keeps running while you practice. If Riff only hears the built-in microphone, it stays silent to avoid a squeal. Browser audio can add a small delay.
+- **Amp with a guitar cable:** Riff picks the guitar cable as the input, never AirPods or the built-in microphone, and switches by itself if the cable is plugged in after the amp is on. An Input menu shows when there is more than one input. A signal meter shows whether the guitar is coming in, with a hint if it's silent or too loud. Clean is the starting sound. You can listen on the speaker or in AirPods; Bluetooth adds a delay.
 - **In-ear click:** turn on Click and the tab starts with a big 1, 2, 3, 4 count-in, then the click keeps going over the song with its own volume slider. Tap Click on the first beat of a bar to line it up with the song.
 - **Chord cues (Tap along):** tap Chords, play the song once and tap each chord as it changes. After that, Riff shows the chord you're on and the next one, big, a beat before it comes. Cues are saved only on your device.
 - **Voice guide track:** during Tap along you can also record your voice, like counting 1, 2, 3, 4 or calling the changes. It plays back in time with the song, with its own volume. Wear headphones while recording. The recording stays only on your device and is never in backups.

@@ -13,6 +13,7 @@
 .jump .lp{flex:none}.jump .pill.lp.lon{background:transparent;color:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .drill{display:flex;justify-content:center;gap:18px;padding:16px;margin-bottom:12px}.drill>div{flex:0 1 150px}.cd{width:100%;height:auto;display:block}.cd line{stroke:var(--mute);stroke-width:1.5}.cd .dt{fill:var(--ink)}.cd .op{fill:none;stroke:var(--ink);stroke-width:1.5}.cd .mk,.cd .cn{fill:var(--mute);font:600 14px system-ui}.cd .cn{font-size:16px}.cd.on .dt{fill:var(--acc)}.cd.on .cn{fill:var(--acc)}.cd.on line{stroke:var(--ink)}
 .lane .lnw{margin:10px;padding:8px 0;position:relative;overflow:hidden}.lane canvas{display:block;width:100%}.lnci{position:absolute;inset:0;display:grid;place-items:center;font:800 64px system-ui;color:var(--acc);pointer-events:none}.lnn{margin:0 14px 8px;font-weight:600;min-height:20px}.lane .ctl{position:static;margin:0 10px}
+.lvl{height:12px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;border:1px solid var(--line)}.lvl i{display:block;height:100%;width:0;background:var(--go);transition:width .06s}.lvl i.hot{background:#e5484d}
 .lbl2{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.lbl2 .link{white-space:nowrap}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"SF Pro Text",sans-serif;overflow-x:clip;min-height:100vh}
@@ -259,7 +260,7 @@ function stopMetro(){M.on=false;M.gen++;clearTimeout(M.timer)}
 
 /* keep the screen awake where the browser allows */
 let wake=null;
-async function awake(on){try{if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}else if(!on&&wake){await wake.release();wake=null}}catch(e){wake=null}}
+async function awake(on){if(!on&&AMP)return;try{if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}else if(!on&&wake){await wake.release();wake=null}}catch(e){wake=null}}
 
 let toastT=0;
 function toast(msg){document.querySelectorAll('.toast').forEach(t=>t.remove());const t=document.createElement('div');t.className='toast glass';t.textContent=msg;document.body.appendChild(t);clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),2600)}
@@ -283,7 +284,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 1.9</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill${AMP?' on':''}" id="ampTop">${AMP?'Amp on':'Amp'}</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 2.0</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill${AMP?' on':''}" id="ampTop">${AMP?'Amp on':'Amp'}</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -890,35 +891,54 @@ function tuner(){stopMetro();
 
 /* ---------- small amp (RIFF-17): guitar in through a cable, style presets by sound, not by artist ---------- */
 const AMPP=[{id:'clean',n:'Clean',d:0,t:7,m:0},{id:'crunch',n:'Warm crunch',d:4,t:6,m:0},{id:'punk',n:'Punk crunch',d:6,t:7,m:-3},{id:'grunge',n:'90s grunge fuzz',d:8,t:5,m:-6},{id:'fuzz60',n:'60s fuzz',d:9,t:4,m:2,asym:1}];
-let AMP=null;
-const ampSet=()=>S.amp||(S.amp={p:'crunch',d:4,t:6,v:4});
+let AMP=null,ampBusy=false;
+const ampSet=()=>S.amp||(S.amp={p:'clean',d:0,t:7,v:5});
 function ampCurve(drive,asym){const n=2048,c=new Float32Array(n),k=1+drive*drive*4;for(let i=0;i<n;i++){let x=i/(n-1)*2-1;if(asym&&x>0)x*=1.6;c[i]=Math.tanh(k*x)/Math.tanh(k)}return c}
-function ampApply(){if(!AMP)return;const a=ampSet(),p=AMPP.find(x=>x.id===a.p)||AMPP[1],t=ac.currentTime;
+const micLike=l=>/built-?in|iphone|ipad|microphone|default|airpods|bluetooth|headset|hands-?free|beats|buds/i.test(l||'')&&!/usb|irig|interface|guitar|line in|cable|audio device|adapter|codec/i.test(l||'');
+const ampBuiltIn=()=>AMP&&micLike(AMP.label);
+function ampApply(){if(!AMP)return;const a=ampSet(),p=AMPP.find(x=>x.id===a.p)||AMPP[0],t=ac.currentTime;
  AMP.ws.curve=ampCurve(a.d,p.asym);AMP.pre.gain.setTargetAtTime(1+a.d*.6,t,.02);AMP.mid.gain.setTargetAtTime(p.m,t,.02);
- AMP.tone.frequency.setTargetAtTime(900+a.t*500,t,.02);AMP.out.gain.setTargetAtTime(ampBuiltIn()&&!AMP.force?0:Math.pow(a.v/10,2)*(a.d?.5:1.2),t,.02)}
-async function ampStart(){audio();if(!ac||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('This browser can\'t run the amp');return false}
- let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,latency:0}})}
- catch(e){toast(/github\.io$/.test(location.hostname)?'Riff could not use the guitar input. In Settings, find Safari, then Microphone, and choose Allow.':'The preview blocks audio input. The amp works on Riff\'s own web address.');return false}
- const src=ac.createMediaStreamSource(st),pre=ac.createGain(),hp=ac.createBiquadFilter(),ws=ac.createWaveShaper(),mid=ac.createBiquadFilter(),tone=ac.createBiquadFilter(),cab=ac.createBiquadFilter(),out=ac.createGain();
- hp.type='highpass';hp.frequency.value=80;ws.oversample='4x';mid.type='peaking';mid.frequency.value=750;mid.Q.value=.8;tone.type='lowpass';cab.type='lowpass';cab.frequency.value=5500;cab.Q.value=.5;out.gain.value=0;
- src.connect(hp);hp.connect(pre);pre.connect(ws);ws.connect(mid);mid.connect(tone);tone.connect(cab);cab.connect(out);out.connect(ac.destination);
- const tr=st.getAudioTracks()[0];AMP={st,src,pre,hp,ws,mid,tone,cab,out,label:tr&&tr.label||''};ampApply();return true}
+ AMP.tone.frequency.setTargetAtTime(900+a.t*500,t,.02);AMP.out.gain.setTargetAtTime(ampBuiltIn()&&!AMP.force?0:Math.pow(a.v/10,2)*(a.d?.7:3),t,.02)}
+async function ampStart(devId){audio();if(!ac||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('This browser can\'t run the amp');return false}
+ try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
+ const c={echoCancellation:false,noiseSuppression:false,autoGainControl:false,latency:0,channelCount:1};if(devId)c.deviceId={exact:devId};
+ let st;try{st=await navigator.mediaDevices.getUserMedia({audio:c})}
+ catch(e){if(devId)return ampStart();toast(/github\.io$/.test(location.hostname)?'Riff could not use the guitar input. In Settings, find Safari, then Microphone, and choose Allow.':'The preview blocks audio input. The amp works on Riff\'s own web address.');return false}
+ if(ac.state!=='running')try{await ac.resume()}catch(e){}
+ const src=ac.createMediaStreamSource(st),pre=ac.createGain(),hp=ac.createBiquadFilter(),ws=ac.createWaveShaper(),mid=ac.createBiquadFilter(),tone=ac.createBiquadFilter(),cab=ac.createBiquadFilter(),out=ac.createGain(),an=ac.createAnalyser();
+ hp.type='highpass';hp.frequency.value=80;ws.oversample='4x';mid.type='peaking';mid.frequency.value=750;mid.Q.value=.8;tone.type='lowpass';cab.type='lowpass';cab.frequency.value=5500;cab.Q.value=.5;out.gain.value=0;an.fftSize=1024;
+ src.connect(hp);hp.connect(an);hp.connect(pre);pre.connect(ws);ws.connect(mid);mid.connect(tone);tone.connect(cab);cab.connect(out);out.connect(ac.destination);
+ const tr=st.getAudioTracks()[0],set=tr&&tr.getSettings?tr.getSettings():{};AMP={st,src,pre,hp,ws,mid,tone,cab,out,an,label:tr&&tr.label||'',dev:set.deviceId||devId||'',ins:[]};
+ try{AMP.ins=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'&&d.deviceId)}catch(e){}
+ if(ampBuiltIn()&&!devId){const cab2=AMP.ins.find(d=>d.label&&!micLike(d.label)&&d.deviceId!=='default'&&d.deviceId!==AMP.dev);if(cab2){ampStop();return ampStart(cab2.deviceId)}}
+ ampApply();awake(true);return true}
 function ampStop(){if(!AMP)return;try{AMP.out.disconnect();AMP.src.disconnect()}catch(e){}AMP.st.getTracks().forEach(t=>t.stop());AMP=null}
-const ampBuiltIn=()=>AMP&&/built-?in|iphone|ipad|microphone|default/i.test(AMP.label)&&!/usb|irig|interface|guitar|line/i.test(AMP.label);
+async function ampRestart(devId){if(ampBusy)return;ampBusy=true;const f=AMP&&AMP.force;ampStop();await ampStart(devId);if(AMP&&f)AMP.force=1,ampApply();ampBusy=false;ampMark();if($('#amGo'))ampSheet()}
+if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',()=>{if(AMP){toast('New input found. Restarting the amp.');setTimeout(()=>ampRestart(),400)}});
+const ampDelay=()=>ac?Math.round(((ac.baseLatency||0)+(ac.outputLatency||0))*1000):0;
 function ampSheet(){const a=ampSet();
- const draw=()=>{sheet('Amp',`<p class="small"><b>Plug your guitar cable into the iPhone or iPad and wear headphones.</b> With the built-in mic and speaker it will squeal.</p>
+ const draw=()=>{sheet('Amp',`<p class="small"><b>Plug your guitar cable into the iPhone or iPad first, then turn the amp on.</b> Riff listens to the cable, never your AirPods or the built-in mic. You can hear it on the speaker or in your AirPods, but AirPods and other Bluetooth headphones add a delay you can hear.</p>
  <button class="btn ${AMP?'ghost':'acc'}" id="amGo">${AMP?'Turn the amp off':'Turn the amp on'}</button>
- ${AMP?`<p class="small ${ampBuiltIn()?'':'mute'}" style="margin-top:8px">${ampBuiltIn()?(AMP.force?'Playing through the built-in microphone. Keep the volume low.':'Riff hears the built-in microphone, not a cable, so it stays silent to avoid a squeal. Plug the cable in, then turn the amp off and on. <button class="link small" id="amF">Play anyway</button>'):'Input: '+esc(AMP.label||'your cable')}</p>`:''}
+ ${AMP?`${AMP.ins.length>1?`<label class="f" for="amI">Input</label><select class="in" id="amI">${AMP.ins.map(d=>`<option value="${esc(d.deviceId)}" ${d.deviceId===AMP.dev?'selected':''}>${esc(d.label||'Input')}${micLike(d.label)?' (microphone)':' (cable)'}</option>`).join('')}</select>`:''}
+ <p class="small ${ampBuiltIn()?'':'mute'}" style="margin-top:8px">${ampBuiltIn()?(AMP.force?'Playing through the built-in microphone. Keep the volume low.':`Riff hears ${/airpods|bluetooth|headset|buds|beats/i.test(AMP.label)?'your AirPods or headphone microphone':'the built-in microphone'}, not the cable, so it stays silent. ${AMP.ins.some(d=>!micLike(d.label))?'Pick the cable under Input.':'Unplug the cable, push it back in all the way, then turn the amp off and on.'} <button class="link small" id="amF">Play anyway</button>`):'Input: '+esc(AMP.label||'your cable')}${ampDelay()?` · delay about ${ampDelay()} ms`:''}</p>
+ <label class="f">Your guitar signal</label><div class="lvl"><i id="amL"></i></div><p class="small mute" id="amLt">Strum to see it move.</p>`:''}
  <label class="f">Sound</label><div class="seg" style="flex-wrap:wrap">${AMPP.map(p=>`<button class="pill ${a.p===p.id?'on':''}" data-p="${p.id}">${p.n}</button>`).join('')}</div>
- <label class="f" for="amD">Drive</label><input type="range" id="amD" min="0" max="10" value="${a.d}">
+ <label class="f" for="amD">Gain: clean to dirty</label><input type="range" id="amD" min="0" max="10" value="${a.d}">
  <label class="f" for="amT">Tone: darker to brighter</label><input type="range" id="amT" min="0" max="10" value="${a.t}">
  <label class="f" for="amV">Volume</label><input type="range" id="amV" min="0" max="10" value="${a.v}">
  <p class="small mute" style="margin-top:12px">The amp stays on while you practice, and the click and songs play on top. If you hear a small delay, that is the browser. GarageBand on iPad has less delay.</p>`);
-  $('#amGo').onclick=async()=>{if(AMP)ampStop();else{a.v=Math.min(a.v,4);save();if(!await ampStart())return;if(!S.tipAmp){S.tipAmp=1;save()}}draw();ampMark()};
+  $('#amGo').onclick=async()=>{if(AMP){ampStop();awake(view==='practice'||view==='warm')}else{a.v=Math.min(a.v,5);save();if(!await ampStart())return}draw();ampMark()};
+  const ai=$('#amI');if(ai)ai.onchange=()=>ampRestart(ai.value);
   const af=$('#amF');if(af)af.onclick=()=>{AMP.force=1;ampApply();draw()};
   ov.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=AMPP.find(x=>x.id===b.dataset.p);Object.assign(a,{p:p.id,d:p.d,t:p.t});save();ampApply();draw()});
-  [['#amD','d'],['#amT','t'],['#amV','v']].forEach(([id,k])=>{$(id).oninput=e=>{a[k]=+e.target.value;save();ampApply()}})};
+  [['#amD','d'],['#amT','t'],['#amV','v']].forEach(([id,k])=>{$(id).oninput=e=>{a[k]=+e.target.value;save();ampApply()}});
+  if(AMP)ampMeter()};
  draw()}
+function ampMeter(){const buf=new Float32Array(AMP.an.fftSize);let quiet=0;
+ const f=()=>{const l=$('#amL');if(!l||!AMP)return;AMP.an.getFloatTimeDomainData(buf);let pk=0;for(let i=0;i<buf.length;i++)pk=Math.max(pk,Math.abs(buf[i]));
+  const w=Math.min(100,Math.round(Math.sqrt(pk)*140));l.style.width=w+'%';l.classList.toggle('hot',pk>.9);quiet=pk<.003?quiet+1:0;
+  const t=$('#amLt');if(t){const m=pk>.9?'Very loud. Turn the guitar\'s volume knob down a little.':quiet>120?'Nothing coming in. Turn up the volume knob on the guitar and check the cable.':pk>.003?'Signal coming in.':t.textContent;if(t.textContent!==m)t.textContent=m}
+  requestAnimationFrame(f)};f()}
 function ampMark(){const b=$('#ampTop')||$('#pAmp');if(b){b.textContent=AMP?'Amp on':'Amp';b.classList.toggle('on',!!AMP)}}
 
 /* ---------- home screen (RIFF-4) ---------- */
