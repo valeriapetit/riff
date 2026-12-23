@@ -283,7 +283,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 1.7</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 1.8</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -324,8 +324,13 @@ function editSong(id){const s=id?getSong(id):null;
  <div class="lbl2"><label class="f" for="fX">Tab or chords: paste them as plain text</label><button class="link small" id="fFind">Find tabs online</button></div>
  <textarea id="fX" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Paste here. Chords over lyrics and e|---0--- tab lines both work.">${esc(s?s.text:'')}</textarea>
  <label class="file">Or open a .txt file<input type="file" id="fF" accept=".txt,text/plain"></label>
+ <label class="f">Backing track (optional)</label><p class="small mute" id="fBtS" style="margin:0 0 6px">An audio file you own, like a backing track or a song with the guitar taken out. It stays on this device and is not in backups.</p>
+ <div class="two"><label class="file" style="margin:0">Choose an audio file<input type="file" id="fBt" accept="audio/*"></label><button class="btn ghost" id="fBtX" hidden style="margin:0">Remove the backing track</button></div>
  <button class="btn acc" id="fS">${s?'Save':'Add song'}</button>
  ${s?'<button class="btn ghost" id="fD">Delete song</button>':''}`);
+ let btFile=null,btDrop=false;if(s)btGet(s.id).then(r=>{if(r&&$('#fBtS')){$('#fBtS').textContent='Backing track: '+r.name;$('#fBtX').hidden=false}});
+ $('#fBt').onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>60e6){toast('That file is over 60 MB. Try a shorter or smaller file.');e.target.value='';return}btFile=f;btDrop=false;$('#fBtS').textContent='Backing track: '+f.name+' (saved when you tap Save)';$('#fBtX').hidden=false};
+ $('#fBtX').onclick=()=>{btFile=null;btDrop=true;$('#fBt').value='';$('#fBtS').textContent='The backing track will be removed when you tap Save.';$('#fBtX').hidden=true};
  $('#fFind').onclick=()=>findTabs($('#fT').value,$('#fA').value);
  $('#fF').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{$('#fX').value=cleanPaste(t);if(!$('#fT').value)$('#fT').value=f.name.replace(/\.[^.]+$/,'')}).catch(()=>toast('That file could not be read'))};
  $('#fX').addEventListener('paste',()=>setTimeout(()=>{const x=$('#fX');x.value=cleanPaste(x.value)},0));
@@ -337,11 +342,14 @@ function editSong(id){const s=id?getSong(id):null;
   const spRaw=$('#fSp').value.trim(),spotify=spId(spRaw);if(spRaw&&!spotify){toast('That is not a Spotify song link. In Spotify, tap Share, then Copy song link.');return}
   let r=s;if(s){Object.assign(s,{title,artist:$('#fA').value.trim(),text,bpm});if(spotify)s.spotify=spotify;else delete s.spotify}
   else{r={id:uid(),title,artist:$('#fA').value.trim(),text,bpm,speed:3};if(spotify)r.spotify=spotify;S.songs.push(r);S.lastSong=r.id}
-  if(lesson)r.lesson=lesson;else delete r.lesson;save();closeSheet();return r};
+  if(lesson)r.lesson=lesson;else delete r.lesson;save();closeSheet();
+  if(btFile)btPut(r.id,btFile).then(()=>{if(view==='practice'&&P&&P.id===r.id)practice(r.id,{start:P.start,warm:P.warm});toast('Backing track saved')}).catch(()=>toast('The backing track could not be saved. The file may be too big for this browser.'));
+  else if(btDrop)btDel(r.id).then(()=>{if(view==='practice'&&P&&P.id===r.id)practice(r.id,{start:P.start,warm:P.warm})});
+  return r};
  $('#fS').onclick=()=>{const r=form(false);if(!r)return;if(view==='practice'&&s&&P)practice(s.id,{start:P.start,warm:P.warm});else{home();toast(s?'Saved':'Song added')}};
  $('#fL').onclick=()=>{const r=form(true);if(r)lessonBuild(r.id)};
  const d=$('#fD');if(d)d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent='Tap again to delete for good';d.style.color='#e5484d';return}
-  S.songs=S.songs.filter(x=>x!==s);if(S.lastSong===s.id)S.lastSong=S.songs[0]?.id;save();closeSheet();home();toast('Song deleted')}}
+  S.songs=S.songs.filter(x=>x!==s);btDel(s.id);if(S.lastSong===s.id)S.lastSong=S.songs[0]?.id;save();closeSheet();home();toast('Song deleted')}}
 
 /* ---------- YouTube lessons ---------- */
 const STAMP=/^\s*\[(\d{1,2}):(\d{2})\]\s?/;
@@ -523,7 +531,7 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  $('#pCv').oninput=e=>{S.clickVol=+e.target.value;save()};
  $('#pVv').oninput=e=>{S.voiceVol=+e.target.value;save();if(V&&V.g)V.g.gain.value=vGain()};
  $('.pv').addEventListener('pointerdown',()=>{if(V)audio()},{passive:true});
- voiceLoad(s);
+ voiceLoad(s);btLoad(s);
  const bump=d=>{P.bpm=Math.min(240,Math.max(30,P.bpm+d));s.bpm=P.bpm;save();$('#pBpm').textContent=P.bpm+' BPM';if(P.metro)M.bpm=P.bpm};
  $('#pMm').onclick=()=>bump(-5);$('#pMp').onclick=()=>bump(5);
  const size=d=>{S.size=Math.min(40,Math.max(12,S.size+d));save();const c=el.querySelector('.cur');el.style.fontSize=S.size+'px';readSetup();if(c)goLine(c)};
@@ -553,7 +561,7 @@ function spMount(id){const box=$('#sp');if(!box)return;const pid=P&&P.id;let don
     if(Date.now()<SP.quiet)return;
     if(!p&&P&&!P.scroll){const cur=$('#sheet .cur');if(!cur&&!S.tipSp){S.tipSp=1;save();toast('The tab scrolls while the song plays. Tap a line first to start from there.')}setScroll(true)}
     else if(p&&P&&P.scroll)setScroll(false)})})})}
-function spPause(){if(RP&&RP.playing){RP.playing=false;rpUI();spCall('PUT','/me/player/pause'+rpQ()).catch(()=>{})}if(SP&&!SP.paused){SP.quiet=Date.now()+800;try{SP.c.pause()}catch(e){}}}
+function spPause(){btPause();if(RP&&RP.playing){RP.playing=false;rpUI();spCall('PUT','/me/player/pause'+rpQ()).catch(()=>{})}if(SP&&!SP.paused){SP.quiet=Date.now()+800;try{SP.c.pause()}catch(e){}}}
 function spDestroy(){if(RP){clearTimeout(RP.t);if(RP.playing)spCall('PUT','/me/player/pause'+rpQ()).catch(()=>{});RP=null}if(SP){try{SP.c.destroy()}catch(e){}SP=null}}
 /* ---------- Spotify sign-in (PKCE, no secret; tokens stay on this device, never in backups) ---------- */
 const SPK='riff.sp',SPT='https://accounts.spotify.com/api/token';let SA={};try{SA=JSON.parse(localStorage.getItem(SPK))||{}}catch(e){}
@@ -632,7 +640,7 @@ async function rpDevSheet(play,quiet){clearInterval(DVT);let dv=[],err='';try{dv
  ov.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const was=RP&&RP.playing;rpSetDev(dv[+b.dataset.d]);closeSheet();toast('Riff plays on '+SA.dev.name);if(play||was)rpPlay()});
  $('#dvR').onclick=()=>rpDevSheet(play);$('#dvL').onclick=spShareLink;arm();
  $('#soOut').onclick=()=>{spSignOut();closeSheet();if(view==='practice'&&P)practice(P.id,{start:P.start,warm:P.warm});toast('Signed out of Spotify')}}
-async function rpPlay(){if(!RP)return;const id=RP.id,body=RP.dur&&RP.pos<RP.dur-1500?{uris:['spotify:track:'+id],position_ms:RP.pos}:{uris:['spotify:track:'+id]};
+async function rpPlay(){if(!RP)return;btPause();const id=RP.id,body=RP.dur&&RP.pos<RP.dur-1500?{uris:['spotify:track:'+id],position_ms:RP.pos}:{uris:['spotify:track:'+id]};
  const fail=m=>{if(!RP)return;RP.playing=false;rpUI();if(P&&P.scroll)setScroll(false);toast(m)};
  const why=e=>e.status===403?'Spotify only plays full songs here with Premium.':e.status===401?'Sign in to Spotify again.':'Spotify did not start the song. Try again.';
  let dv;try{dv=await rpDevices()}catch(e){return fail(why(e))}
@@ -640,7 +648,7 @@ async function rpPlay(){if(!RP)return;const id=RP.id,body=RP.dur&&RP.pos<RP.dur-
  RP.quiet=Date.now()+2000;RP.playing=true;RP.at=Date.now();rpUI();if(P&&!P.scroll)setScroll(true);
  try{await spCall('PUT','/me/player/play?device_id='+encodeURIComponent(d.id),body)}catch(e){
   if(e.status===404)fail(d.name+' is asleep. Open the Spotify app on it, then tap Song again.');else fail(why(e))}}
-function songOn(){return !!((RP&&RP.playing)||(SP&&!SP.paused))}
+function songOn(){return btOn()||!!((RP&&RP.playing)||(SP&&!SP.paused))}
 function startTab(){if(!P)return;if(!P.metro||songOn())return setScroll(true);
  const box=$('.sw');if(!box)return setScroll(true);P.counting=true;const ci=document.createElement('div');ci.className='ci';ci.id='ci';box.appendChild(ci);
  const pid=P.id;startMetro(P.bpm,b=>{if(!P||P.id!==pid||!P.counting)return;if(b<4){ci.textContent=b+1}else{countStop();setScroll(true)}})}
@@ -691,6 +699,28 @@ function vSync(){if(!V||P&&P.rec)return vHalt();const run=songRunning(),t=songTi
  const src=ac.createBufferSource(),g=ac.createGain();src.buffer=V.buf;g.gain.value=vGain();src.connect(g);g.connect(ac.destination);src.start(0,want);V.src=src;V.g=g;V.off=want;V.at=ac.currentTime}
 function vHalt(){if(V&&V.src){try{V.src.stop()}catch(e){}V.src=null}}
 function vStop(){if(V){clearTimeout(V.t);vHalt()}}
+/* ---------- backing track (RIFF-16): an audio file she owns, kept only on this device (IndexedDB), never in backups ---------- */
+let BT=null;
+async function btGet(id){if(!window.indexedDB)return null;try{return await vdbDo('readonly',st=>st.get('bt:'+id))}catch(e){return null}}
+async function btPut(id,file){const data=await file.arrayBuffer();await vdbDo('readwrite',st=>st.put({name:file.name,type:file.type||'audio/mpeg',data},'bt:'+id))}
+async function btDel(id){try{await vdbDo('readwrite',st=>st.delete('bt:'+id))}catch(e){}}
+function btStop(){if(BT){try{BT.a.pause()}catch(e){}URL.revokeObjectURL(BT.url);BT=null}}
+function btPause(){if(BT&&!BT.a.paused)BT.a.pause()}
+const btOn=()=>!!(BT&&!BT.a.paused);
+async function btLoad(s){const pid=P&&P.id,rec=await btGet(s.id);if(!rec||!P||P.id!==pid)return;
+ const url=URL.createObjectURL(new Blob([rec.data],{type:rec.type})),a=new Audio(url);a.preload='auto';a.preservesPitch=true;a.webkitPreservesPitch=true;BT={id:s.id,a,url,rate:1};
+ const box=document.createElement('div');box.className='sp glass rp bt';box.id='bt';
+ box.innerHTML=`<button class="pill on" id="btP" aria-label="Play the backing track">${I.play} Track</button><div class="bar" id="btB" role="slider" aria-label="Backing track position"><i id="btF"></i></div><output id="btT">0:00</output><button class="pill" id="btR" aria-label="Backing track speed">1x</button>`;
+ box.title=rec.name;const at=$('#yt')||$('.sw');at.before(box);
+ const ui=()=>{const b=$('#btP');if(!b)return;b.innerHTML=a.paused?`${I.play} Track`:`${I.pause} Track`;b.classList.toggle('on',a.paused);b.setAttribute('aria-label',a.paused?'Play the backing track':'Pause the backing track')};
+ a.addEventListener('play',()=>{ui();if(P&&!P.scroll){if(P.counting)countStop();setScroll(true)}});
+ a.addEventListener('pause',()=>{ui();if(P&&P.scroll)setScroll(false)});
+ a.addEventListener('timeupdate',()=>{const f=$('#btF'),t=$('#btT');if(f&&a.duration)f.style.width=(a.currentTime/a.duration*100)+'%';if(t)t.textContent=fmtS(a.currentTime).slice(1,-1)});
+ a.addEventListener('ended',()=>{a.currentTime=0;ui()});
+ $('#btP').onclick=e=>{e.stopPropagation();if(a.paused){spPause();a.play().catch(()=>toast('Tap Track again to start it'))}else a.pause()};
+ $('#btB').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();if(a.duration&&r.width)a.currentTime=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*a.duration};
+ $('#btR').onclick=e=>{const rs=[1,.75,.5],r=rs[(rs.indexOf(BT.rate)+1)%rs.length];BT.rate=r;a.playbackRate=r;e.currentTarget.textContent=r+'x'}}
+
 async function recStart(id){if(!navigator.mediaDevices||!window.MediaRecorder)return;let stream;
  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('No microphone access, so this pass saves only the chords');return}
  if(!P||!P.rec){stream.getTracks().forEach(t=>t.stop());return}
@@ -815,7 +845,7 @@ function finishWarm(){const song=getSong(W.song),min=Math.max(1,Math.round((Date
  $('#fGo').onclick=go;
  $('#fHome').onclick=()=>{clearInterval(W.t);logIt({d:today(),song:null,min,warm:true,only:true});home();toast(`Logged ${min} min of warm-up`)}}
 
-function stopAll(){laneStop();ytStop();recCancel();vStop();V=null;spDestroy();stopMetro();if(P){P.scroll=false;P=null}if(W&&W.t)clearInterval(W.t);awake(false)}
+function stopAll(){laneStop();btStop();ytStop();recCancel();vStop();V=null;spDestroy();stopMetro();if(P){P.scroll=false;P=null}if(W&&W.t)clearInterval(W.t);awake(false)}
 
 /* ---------- tuner ---------- */
 const STR=[['E',82.41,'low'],['A',110],['D',146.83],['G',196],['B',246.94],['e',329.63,'high']];
