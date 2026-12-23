@@ -11,6 +11,7 @@
 .hs{padding:14px 16px;margin:18px 0 0}.hs summary{cursor:pointer;font-weight:600;list-style:none}.hs summary::-webkit-details-marker{display:none}.hs summary::after{content:' ›';color:var(--mute)}.hs[open] summary::after{content:' ⌄'}.hs ol{margin:10px 0 0;padding-left:20px}.hs li{margin:4px 0}.hs .btn{margin-top:8px}
 .stp{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.stp output{min-width:140px;text-align:center;font-weight:700}.kx{color:var(--chord);font-family:var(--mono)}
 .jump .lp{flex:none}.jump .pill.lp.lon{background:transparent;color:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.drill{display:flex;justify-content:center;gap:18px;padding:16px;margin-bottom:12px}.drill>div{flex:0 1 150px}.cd{width:100%;height:auto;display:block}.cd line{stroke:var(--mute);stroke-width:1.5}.cd .dt{fill:var(--ink)}.cd .op{fill:none;stroke:var(--ink);stroke-width:1.5}.cd .mk,.cd .cn{fill:var(--mute);font:600 14px system-ui}.cd .cn{font-size:16px}.cd.on .dt{fill:var(--acc)}.cd.on .cn{fill:var(--acc)}.cd.on line{stroke:var(--ink)}
 .lbl2{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.lbl2 .link{white-space:nowrap}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"SF Pro Text",sans-serif;overflow-x:clip;min-height:100vh}
@@ -216,9 +217,26 @@ const SCALES=[
  {id:'emPent',name:'E minor pentatonic, open',hint:'Open strings plus frets 2 and 3. The classic rock and blues box.',notes:[[0,0],[0,3],[1,0],[1,2],[2,0],[2,2],[3,0],[3,2],[4,0],[4,3],[5,0],[5,3]]},
  {id:'amPent',name:'A minor pentatonic, 5th fret',hint:'Index on fret 5, ring or pinky on 7 and 8.',notes:[[0,5],[0,8],[1,5],[1,7],[2,5],[2,7],[3,5],[3,7],[4,5],[4,8],[5,5],[5,8]]},
  {id:'cMaj',name:'C major, open',hint:'One octave, from C on the A string up to C on the B string.',notes:[[1,3],[2,0],[2,2],[2,3],[3,0],[3,2],[4,0],[4,1]]},
- {id:'gMaj',name:'G major, open, 2 octaves',hint:'From the low G to the high G. Watch the F sharp on fret 4 and fret 2.',notes:[[0,3],[1,0],[1,2],[1,3],[2,0],[2,2],[2,4],[3,0],[3,2],[4,0],[4,1],[4,3],[5,0],[5,2],[5,3]]}
+ {id:'gMaj',name:'G major, open, 2 octaves',hint:'From the low G to the high G. Watch the F sharp on fret 4 and fret 2.',notes:[[0,3],[1,0],[1,2],[1,3],[2,0],[2,2],[2,4],[3,0],[3,2],[4,0],[4,1],[4,3],[5,0],[5,2],[5,3]]},
+ {id:'amPent2',name:'A minor pentatonic, position 2',hint:'Frets 7 to 10, starting on C. It links box 1 to the next box up the neck.',notes:[[0,8],[0,10],[1,7],[1,10],[2,7],[2,10],[3,7],[3,9],[4,8],[4,10],[5,8],[5,10]]},
+ {id:'amPent3',name:'A minor pentatonic, position 3',hint:'Frets 9 to 13. Slide your hand up, keep the shape relaxed.',notes:[[0,10],[0,12],[1,10],[1,12],[2,10],[2,12],[3,9],[3,12],[4,10],[4,13],[5,10],[5,12]]},
+ {id:'aBlues',name:'A blues scale, 5th fret',hint:'The pentatonic box plus one extra "blue" note on the A and G strings.',notes:[[0,5],[0,8],[1,5],[1,6],[1,7],[2,5],[2,7],[3,5],[3,7],[3,8],[4,5],[4,8],[5,5],[5,8]]},
+ {id:'aMin',name:'A natural minor, 5th fret',hint:'Seven notes. Use one finger per fret, the index stays on fret 5.',notes:[[0,5],[0,7],[0,8],[1,5],[1,7],[1,8],[2,5],[2,7],[3,4],[3,5],[3,7],[4,5],[4,6],[4,8],[5,5],[5,7],[5,8]]},
+ {id:'eMaj',name:'E major, open, 2 octaves',hint:'From the low E string open up to the E on the B string, fret 5.',notes:[[0,0],[0,2],[0,4],[1,0],[1,2],[1,4],[2,1],[2,2],[2,4],[3,1],[3,2],[3,4],[4,2],[4,4],[4,5]]},
+ {id:'drEmG',name:'Chord change drill: Em and G',drill:['Em','G'],hint:'Switch on beat 1 of every bar. Lift all fingers together, then land them together.'},
+ {id:'drCG',name:'Chord change drill: C and G',drill:['C','G'],hint:'Keep your ring finger moving in one short hop between the two shapes.'},
+ {id:'drGD',name:'Chord change drill: G and D',drill:['G','D'],hint:'Aim for the D shape in the air before you land.'},
+ {id:'drAmC',name:'Chord change drill: Am and C',drill:['Am','C'],hint:'Only your ring finger moves. Keep the other two fingers down.'},
+ {id:'drDA',name:'Chord change drill: D and A',drill:['D','A'],hint:'Strum from the D string for D and from the A string for A.'},
+ {id:'drGCD',name:'Chord change drill: G, C and D',drill:['G','C','D'],hint:'The classic three-chord loop. One bar each.'}
 ];
-const seqOf=sc=>sc.notes.concat(sc.notes.slice(0,-1).reverse());
+const BARS=8,SHAPE={Em:'022000',E:'022100',G:'320003',C:'x32010',D:'xx0232',A:'x02220',Am:'x02210',Dm:'xx0231'};
+function chordSVG(c,on){const sh=SHAPE[c];if(!sh)return'';const x=i=>14+i*16,y=f=>24+f*22;
+ return `<svg class="cd${on?' on':''}" viewBox="0 0 108 124" role="img" aria-label="${c} chord"><text x="54" y="122" text-anchor="middle" class="cn">${c}</text>
+ <line x1="14" y1="24" x2="94" y2="24" stroke-width="4"/>${[1,2,3,4].map(f=>`<line x1="14" y1="${y(f)}" x2="94" y2="${y(f)}"/>`).join('')}${[0,1,2,3,4,5].map(i=>`<line x1="${x(i)}" y1="24" x2="${x(i)}" y2="${y(4)}"/>`).join('')}
+ ${[...sh].map((v,i)=>v==='x'?`<text x="${x(i)}" y="16" text-anchor="middle" class="mk">×</text>`:v==='0'?`<circle cx="${x(i)}" cy="11" r="4.5" class="op"/>`:`<circle cx="${x(i)}" cy="${y(+v)-11}" r="6.5" class="dt"/>`).join('')}</svg>`}
+const seqOf=sc=>sc.drill?[]:sc.notes.concat(sc.notes.slice(0,-1).reverse());
+const itemBeats=sc=>sc.drill?BARS*4:seqOf(sc).length;
 
 const K='riff.v1';
 function fresh(){return{songs:[DEMO],log:[],lastSong:'demo',thenAll:false,size:20,warm:{scales:['spider','amPent'],passes:2,bpm:60,climb:true}}}
@@ -264,7 +282,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 1.5</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 1.6</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -668,12 +686,12 @@ function leave(done,nextId){const s=getSong(P.id),min=Math.round((Date.now()-P.s
  home();toast(logged?`Logged ${Math.max(1,min)} min${s?' of '+s.title:''}`:(done?'Under a minute, so not logged':'Back to your songs'))}
 
 /* ---------- warm-up ---------- */
-function warmMinutes(){const beats=S.warm.scales.map(id=>SCALES.find(x=>x.id===id)).filter(Boolean).reduce((a,sc)=>a+4+seqOf(sc).length*S.warm.passes,0);
+function warmMinutes(){const beats=S.warm.scales.map(id=>SCALES.find(x=>x.id===id)).filter(Boolean).reduce((a,sc)=>a+4+itemBeats(sc)*S.warm.passes,0);
  const avg=S.warm.bpm+(S.warm.climb?(S.warm.passes-1)*2.5:0);return Math.max(1,Math.round(beats/avg))}
 function setup(){const w=S.warm;
  const draw=()=>{sheet('Warm-up',`
  <p class="mute small">Pick your scales. Riff plays them in this order, then opens your song.</p>
- ${SCALES.map(sc=>`<button class="chk ${w.scales.includes(sc.id)?'on':''}" data-s="${sc.id}"><i class="box">${w.scales.includes(sc.id)?I.check:''}</i><div><b>${esc(sc.name)}</b><span>${seqOf(sc).length} notes up and down</span></div></button>`).join('')}
+ ${SCALES.map(sc=>`${sc.id==='drEmG'?'<h3 style="margin:16px 4px 6px">Chord change drills</h3>':sc.id==='spider'?'<h3 style="margin:6px 4px 6px">Scales</h3>':''}<button class="chk ${w.scales.includes(sc.id)?'on':''}" data-s="${sc.id}"><i class="box">${w.scales.includes(sc.id)?I.check:''}</i><div><b>${esc(sc.drill?sc.drill.join(' and ').replace(/ and (?=.* and )/g,', '):sc.name)}</b><span>${sc.drill?BARS+' changes per round, one each bar':seqOf(sc).length+' notes up and down'}</span></div></button>`).join('')}
  <label class="f">Rounds of each scale</label><div class="seg">${[1,2,3,4].map(n=>`<button class="pill ${w.passes===n?'on':''}" data-p="${n}">${n}</button>`).join('')}</div>
  <label class="f">Start tempo</label><div class="seg"><span class="stepper"><button class="pill" data-b="-5" aria-label="Slower">−</button><output>${w.bpm} BPM</output><button class="pill" data-b="5" aria-label="Faster">+</button></span>
  <button class="chk ${w.climb?'on':''}" data-c style="width:auto;margin:0"><i class="box">${w.climb?I.check:''}</i><div><b>Speed up 5 each round</b></div></button></div>
@@ -692,14 +710,14 @@ function warmup(){const list=S.warm.scales.map(id=>SCALES.find(x=>x.id===id)).fi
  W={list,i:0,start:Date.now(),song:(S.thenAll&&S.songs[0]?S.songs[0]:curSong())?.id,paused:false};
  scaleScreen();awake(true)}
 function scaleScreen(){const sc=W.list[W.i],seq=seqOf(sc),song=getSong(W.song);
- Object.assign(W,{seq,pass:0,note:-1,cin:0,bpm:S.warm.bpm});
- const totalBeats=W.list.reduce((a,x)=>a+seqOf(x).length*S.warm.passes,0),doneBeats=W.list.slice(0,W.i).reduce((a,x)=>a+seqOf(x).length*S.warm.passes,0);
+ Object.assign(W,{seq,pass:0,note:-1,cin:0,bpm:S.warm.bpm,drill:sc.drill||null});
+ const totalBeats=W.list.reduce((a,x)=>a+itemBeats(x)*S.warm.passes,0),doneBeats=W.list.slice(0,W.i).reduce((a,x)=>a+itemBeats(x)*S.warm.passes,0);
  W.total=totalBeats;W.doneBefore=doneBeats;
  app.innerHTML=`<div class="wrap wu">
  <div class="top"><button class="pill" id="wX" aria-label="Stop warm-up">${I.back}</button><h1 style="font-size:22px">Warm-up · ${W.i+1} of ${W.list.length}</h1><button class="pill" id="wSk">Skip</button></div>
  <div class="prog"><i id="wPr" style="width:${doneBeats/totalBeats*100}%"></i></div>
  <section class="now glass"><div class="beat" id="wBeat" aria-live="off">·</div><div><div class="mute small">${esc(sc.name)}</div><div class="big" id="wNow">Get ready</div><div class="mute small" id="wInfo">Round 1 of ${S.warm.passes} · ${W.bpm} BPM</div></div></section>
- <div class="tab glass" id="wTab"><div class="col lab">${[5,4,3,2,1,0].map(s=>`<span>${SN[s]}</span>`).join('')}</div>${seq.map(([s,f],i)=>`<div class="col" data-i="${i}">${[5,4,3,2,1,0].map(r=>`<span>${r===s?`<b>${f}</b>`:''}</span>`).join('')}</div>`).join('')}</div>
+ ${sc.drill?`<div class="drill glass" id="wDr">${sc.drill.map((c,i)=>`<div data-c="${i}">${chordSVG(c,false)}</div>`).join('')}</div>`:`<div class="tab glass" id="wTab"><div class="col lab">${[5,4,3,2,1,0].map(s=>`<span>${SN[s]}</span>`).join('')}</div>${seq.map(([s,f],i)=>`<div class="col" data-i="${i}">${[5,4,3,2,1,0].map(r=>`<span>${r===s?`<b>${f}</b>`:''}</span>`).join('')}</div>`).join('')}</div>`}
  <p class="mute small" style="margin:0 4px 12px">${esc(sc.hint)}</p>
  <div class="wctl"><div class="grp" style="display:flex;gap:8px"><button class="pill on" id="wP">${I.pause} Pause</button></div>
   <span class="stepper"><button class="pill" id="wBm" aria-label="Slower">−</button><output id="wBpm">${W.bpm} BPM</output><button class="pill" id="wBp" aria-label="Faster">+</button></span></div>
@@ -711,11 +729,12 @@ function scaleScreen(){const sc=W.list[W.i],seq=seqOf(sc),song=getSong(W.song);
  const bump=d=>{W.bpm=Math.min(240,Math.max(30,W.bpm+d));M.bpm=W.bpm;paintInfo()};
  $('#wBm').onclick=()=>bump(-5);$('#wBp').onclick=()=>bump(5);
  W.paused=false;startMetro(W.bpm,beat)}
-function paintInfo(){const a=$('#wInfo');if(a)a.textContent=`Round ${W.pass+1} of ${S.warm.passes} · ${W.bpm} BPM`;const o=$('#wBpm');if(o)o.textContent=W.bpm+' BPM'}
+function paintInfo(){const a=$('#wInfo');if(a)a.textContent=`Round ${W.pass+1} of ${S.warm.passes} · ${W.bpm} BPM`+(W.drill&&W.note>=0?` · change ${Math.floor(W.note/4)+1} of ${BARS}`:'');const o=$('#wBpm');if(o)o.textContent=W.bpm+' BPM'}
 function flash(txt){const b=$('#wBeat');if(!b)return;b.textContent=txt;b.classList.add('flash');setTimeout(()=>b.classList.remove('flash'),90)}
 function beat(){if(view!=='warm'||!W)return;
  if(W.cin<4){W.cin++;flash(W.cin);const n=$('#wNow');if(n)n.textContent=W.cin<4?'Count in…':'Go';return}
  W.note++;
+ if(W.drill)return drillBeat();
  if(W.note>=W.seq.length){W.note=0;W.pass++;
   if(W.pass>=S.warm.passes){nextScale();return}
   if(S.warm.climb){W.bpm=Math.min(240,W.bpm+5);M.bpm=W.bpm}
@@ -725,6 +744,11 @@ function beat(){if(view!=='warm'||!W)return;
  const c=cols[W.note];if(c&&tab)tab.scrollTo({left:c.offsetLeft-tab.clientWidth/2+c.offsetWidth/2,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
  flash(f);const n=$('#wNow');if(n)n.textContent=`${SN[s]===('e')?'High e':SN[s]} string · fret ${f}`;
  const pr=$('#wPr');if(pr)pr.style.width=((W.doneBefore+W.pass*W.seq.length+W.note+1)/W.total*100)+'%'}
+function drillBeat(){if(W.note>=BARS*4){W.note=0;W.pass++;if(W.pass>=S.warm.passes){nextScale();return}if(S.warm.climb){W.bpm=Math.min(240,W.bpm+5);M.bpm=W.bpm}}
+ const bar=Math.floor(W.note/4),bt=W.note%4,d=W.drill,c=d[bar%d.length],nx=d[(bar+1)%d.length],n=$('#wNow');
+ if(bt===0){flash(c);document.querySelectorAll('#wDr [data-c]').forEach((e,i)=>e.firstElementChild&&e.firstElementChild.classList.toggle('on',i===bar%d.length));if(n)n.innerHTML=`<b class="kx">${esc(c)}</b>`}
+ else{flash(bt+1);if(n&&bt===3)n.innerHTML=`<b class="kx">${esc(c)}</b> <span class="mute">→ ${esc(nx)}</span>`}
+ paintInfo();const pr=$('#wPr');if(pr)pr.style.width=((W.doneBefore+W.pass*BARS*4+W.note+1)/W.total*100)+'%'}
 function nextScale(){stopMetro();W.i++;if(W.i<W.list.length)scaleScreen();else finishWarm()}
 function finishWarm(){const song=getSong(W.song),min=Math.max(1,Math.round((Date.now()-W.start)/60000));
  if(!song){logIt({d:today(),song:null,min,warm:true,only:true});home();toast(`Warm-up done, ${min} min logged. Add a song next.`);return}
