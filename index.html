@@ -9,6 +9,7 @@
 :root{color-scheme:dark;--bg:#07090c;--card:rgba(26,28,34,.62);--solid:#16191e;--ink:#f5f5f7;--mute:rgba(235,235,245,.64);--line:rgba(255,255,255,.13);--acc:#ff7a59;--accInk:#1d0b05;--chord:#ffb39c;--go:#30d158;--lock:#30a46c;--glass:blur(26px) saturate(185%);--rim:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(255,255,255,.04);--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 *{box-sizing:border-box;min-width:0}
 .hs{padding:14px 16px;margin:18px 0 0}.hs summary{cursor:pointer;font-weight:600;list-style:none}.hs summary::-webkit-details-marker{display:none}.hs summary::after{content:' ›';color:var(--mute)}.hs[open] summary::after{content:' ⌄'}.hs ol{margin:10px 0 0;padding-left:20px}.hs li{margin:4px 0}.hs .btn{margin-top:8px}
+.stp{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.stp output{min-width:140px;text-align:center;font-weight:700}.kx{color:var(--chord);font-family:var(--mono)}
 .lbl2{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.lbl2 .link{white-space:nowrap}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"SF Pro Text",sans-serif;overflow-x:clip;min-height:100vh}
@@ -262,7 +263,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 1.3</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 1.4</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -375,6 +376,42 @@ function lineClass(l){const t=unstamp(l).trim();if(!t)return'';
  if(/^[eBGDAEbgdae]\s?[|:]/.test(t)||/^[|\-0-9hpbr\/\\~x()]{6,}$/.test(t))return'tb';
  if(/^\[.*\]$/.test(t)||/^(verse|chorus|bridge|intro|outro|riff|solo|pre-chorus|refrain|couplet)(\s*\d+)?\s*:?$/i.test(t))return'sec';
  return t.split(/\s+/).every(w=>CHORD.test(w))?'ch':''}
+/* ---------- key and capo (RIFF-6): shown chords only, the saved tab never changes ---------- */
+const NS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],NF=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const NI={C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11,Cb:11,'E#':5,Fb:4,'B#':0};
+function trNote(r,a,n,flat){const i=NI[r+a];if(i==null)return r+a;return (flat?NF:NS)[((i+n)%12+12)%12]}
+function trChord(c,n){if(!n||!/^[A-G]/.test(c)||!CHORD.test(c))return c;const flat=/^[A-G]b/.test(c)&&!/^[A-G]b\d/.test(c);
+ return c.replace(/^([A-G])([#b]?)/,(m,r,a)=>trNote(r,a,n,flat)).replace(/\/([A-G])([#b]?)/,(m,r,a)=>'/'+trNote(r,a,n,flat))}
+function trLine(l,n){if(!n||lineClass(l)!=='ch')return l;let out='',debt=0,i=0;const re=/(\s+)|(\S+)/g;let m;
+ while((m=re.exec(l))){if(m[1]){let sp=m[1];if(debt>0){const take=Math.min(debt,sp.length-1);sp=sp.slice(take);debt-=take}out+=sp}
+  else{const t=trChord(m[2],n);debt+=t.length-m[2].length;if(debt<0){out+=t+' '.repeat(-debt);debt=0}else out+=t}}
+ return out}
+const keyShift=s=>(s.key||0)-(s.capo||0);
+const OPEN=new Set(['C','A','G','E','D','Am','Em','Dm','A7','E7','D7','G7','C7','B7','Cmaj7','Fmaj7','Amaj7','Dmaj7','Gmaj7','Emaj7','Asus2','Asus4','Dsus2','Dsus4','Esus4','Am7','Em7','Dm7','Cadd9','G6','A6','E6','D6','Em9']);
+const shape=c=>c.replace(/\/.*$/,'');
+function bestCapo(s){const ch=chordsIn(s.text).filter(c=>/^[A-G]/.test(c));if(!ch.length)return null;let best=null;
+ for(let c=0;c<=7;c++){const n=(s.key||0)-c,open=ch.filter(x=>OPEN.has(shape(trChord(x,n)))).length;if(!best||open>best.open)best={capo:c,open,all:ch.length}}return best}
+function keyLabel(s){const k=s.key||0,c=s.capo||0;return k||c?[k?(k>0?'+':'')+k:'',c?'Capo '+c:''].filter(Boolean).join(' · '):'Key'}
+function paintKey(s){const el=$('#sheet');if(!el)return;const n=keyShift(s),ls=s.text.split('\n');
+ el.querySelectorAll('[data-l]').forEach(d=>{const l=ls[+d.dataset.l];if(l!=null&&lineClass(l)==='ch'){const cur=d.classList.contains('cur');d.innerHTML=lineHTML(trLine(l,n));if(cur)d.classList.add('cur')}});
+ const b=$('#pK');if(b){b.textContent=keyLabel(s);b.classList.toggle('on',!!(s.key||s.capo))}}
+function keySheet(s){const ch=chordsIn(s.text).filter(c=>/^[A-G]/.test(c));
+ if(!ch.length){sheet('Key and capo','<p class="small">Riff changes the chords written above the lyrics, like Em G C D. This song has no chord lines, so there is nothing to move.</p>');return}
+ const draw=()=>{const k=s.key||0,c=s.capo||0,n=keyShift(s),ex=ch.slice(0,4),b=bestCapo(s),tab=s.text.split('\n').some(l=>lineClass(l)==='tb');
+  sheet('Key and capo',`<p class="small mute">Riff only changes the chords it shows you. Your saved tab stays as you wrote it.</p>
+  <label class="f">Key: makes the song higher or lower</label><div class="stp"><button class="pill" id="kM" aria-label="Lower">−</button><output>${k?(k>0?'+':'')+k+' semitone'+(Math.abs(k)>1?'s':''):'Original key'}</output><button class="pill" id="kP" aria-label="Higher">+</button></div>
+  <label class="f">Capo: same sound, easier shapes</label><div class="stp"><button class="pill" id="cM" aria-label="Capo lower">−</button><output>${c?'Fret '+c:'No capo'}</output><button class="pill" id="cP" aria-label="Capo higher">+</button></div>
+  <p class="small">You play: <b class="kx">${ex.map(x=>esc(trChord(x,n))).join(' ')}</b>${n?` <span class="mute">(was ${ex.map(esc).join(' ')})</span>`:''}</p>
+  ${b&&b.capo!==c&&b.open>ch.filter(x=>OPEN.has(shape(trChord(x,n)))).length?`<button class="btn" id="kB">Easiest: capo on fret ${b.capo}, ${b.open} of ${b.all} chords are open shapes</button>`:''}
+  ${k&&spId(s.spotify)?'<p class="small mute">A new key won\'t match the Spotify recording. To play along with the song, use the capo instead.</p>':''}
+  ${n&&tab?'<p class="small mute">Tab lines with fret numbers stay as written.</p>':''}
+  ${k||c?'<button class="btn ghost" id="kR">Back to how it is written</button>':''}`);
+  const set=(dk,dc)=>{s.key=Math.max(-6,Math.min(6,(s.key||0)+dk));s.capo=Math.max(0,Math.min(9,(s.capo||0)+dc));if(!s.key)delete s.key;if(!s.capo)delete s.capo;save();paintKey(s);draw()};
+  $('#kM').onclick=()=>set(-1,0);$('#kP').onclick=()=>set(1,0);$('#cM').onclick=()=>set(0,-1);$('#cP').onclick=()=>set(0,1);
+  const kb=$('#kB');if(kb)kb.onclick=()=>set(0,b.capo-(s.capo||0));
+  const kr=$('#kR');if(kr)kr.onclick=()=>{delete s.key;delete s.capo;save();paintKey(s);draw()}};
+ draw()}
+
 let P=null;
 function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  const idx=S.songs.indexOf(s),nxt=S.songs[idx+1];
@@ -382,13 +419,13 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  P={id,start:opts.start||opts.warmStart||Date.now(),warm:!!(opts.warmStart||opts.warm),scroll:false,pos:0,last:0,raf:0,metro:false,bpm:s.bpm||80,speed:s.speed||3};
  const lines=s.text.split('\n'),secs=lines.map((l,i)=>({i,t:unstamp(l).trim().replace(/^\[|\]$/g,'').replace(/:$/,'').trim()})).filter(x=>lineClass(lines[x.i])==='sec'&&x.t).map(x=>({i:x.i,t:x.t.length>18?x.t.slice(0,17)+'…':x.t.replace(/^./,c=>c.toUpperCase())}));
  app.innerHTML=`<div class="pv">
- <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${idx+1} of ${S.songs.length}${s.artist?' · '+esc(s.artist):' · tap a line to start there'}</span></div><button class="pill" id="pC">Chords</button><button class="pill" id="pE">Edit</button></div>
+ <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${idx+1} of ${S.songs.length}${s.artist?' · '+esc(s.artist):' · tap a line to start there'}</span></div><button class="pill${s.key||s.capo?' on':''}" id="pK" aria-label="Key and capo">${esc(keyLabel(s))}</button><button class="pill" id="pC">Chords</button><button class="pill" id="pE">Edit</button></div>
  ${P.warm?`<div class="banner glass"><i></i>Warm-up done. Now your song.</div>`:''}
  ${s.cues&&s.cues.length?'<div class="cue glass" id="cue"></div>':''}
  ${secs.length>1?`<nav class="jump" id="jump" aria-label="Jump to a part">${secs.map((x,k)=>`<button class="pill" data-j="${x.i}">${esc(x.t)}</button>`).join('')}</nav>`:''}
  ${spId(s.spotify)?(spSignedIn()?`<div class="sp glass rp" id="sp"><button class="pill on" id="rpP" aria-label="Play the song">${I.play} Song</button><div class="bar" id="rpB" role="slider" aria-label="Song position"><i id="rpF"></i></div><output id="rpT">0:00</output><button class="pill" id="rpS" aria-label="Choose where Spotify plays">${esc(rpLabel())}</button></div>`:'<div class="sp glass" id="sp"></div>'):''}
  ${ytId(s.lesson)?ytBox(s,false):''}
- <div class="sw"><div class="rline" id="rline" aria-hidden="true"></div><main class="sheet" id="sheet" style="font-size:${S.size}px" aria-label="Song">${lines.map((l,i)=>`<div class="${lineClass(l)}" data-l="${i}">${lineHTML(l)}</div>`).join('')}<div class="end">End of song.${nxt?'':' Tap Done to log it.'}</div>${nxt?`<button class="btn" id="pN2" style="max-width:420px;margin:14px auto 0;font-family:system-ui,sans-serif">Next: ${esc(nxt.title)}</button>`:''}</main></div>
+ <div class="sw"><div class="rline" id="rline" aria-hidden="true"></div><main class="sheet" id="sheet" style="font-size:${S.size}px" aria-label="Song">${lines.map((l,i)=>`<div class="${lineClass(l)}" data-l="${i}">${lineHTML(trLine(l,keyShift(s)))}</div>`).join('')}<div class="end">End of song.${nxt?'':' Tap Done to log it.'}</div>${nxt?`<button class="btn" id="pN2" style="max-width:420px;margin:14px auto 0;font-family:system-ui,sans-serif">Next: ${esc(nxt.title)}</button>`:''}</main></div>
  <div class="ctl glass">
   <div class="grp"><button class="pill on" id="pS" aria-label="Start scrolling">${I.play} Scroll</button><input type="range" id="pV" min="1" max="10" value="${P.speed}" aria-label="Scroll speed"></div>
   <span class="sep"></span>
@@ -418,7 +455,7 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  $('#pE').onclick=()=>{setScroll(false);editSong(id)};
  $('#pB').onclick=()=>leave(false);$('#pD').onclick=()=>leave(true);
  if(nxt){const go=e=>{e.stopPropagation();leave(true,nxt.id)};$('#pN').onclick=go;$('#pN2').onclick=go}
- $('#pC').onclick=()=>cueSheet(s);if(s.cues&&s.cues.length)cueShow(s);
+ $('#pC').onclick=()=>cueSheet(s);$('#pK').onclick=()=>keySheet(s);if(s.cues&&s.cues.length)cueShow(s);
  if(spId(s.spotify)){if(spSignedIn())rpMount(spId(s.spotify));else{spMount(spId(s.spotify));const x=document.createElement('button');x.className='spx';x.textContent='Sign in to Spotify on this '+devName()+' to play full songs and pick your iPad or iPhone';x.onclick=e=>{e.stopPropagation();spSheet()};$('#sp').after(x)}}
  if(ytId(s.lesson)){ytWire(s);$('#ytW').onclick=()=>lessonBuild(id);
   $('#ytS').onclick=()=>{const t=ytTime();if(t==null)return toast('Play the lesson first, then tap Stamp line');const d=el.querySelector('.cur');if(!d)return toast('Tap a line first');const i=+d.dataset.l;
@@ -541,8 +578,8 @@ function cueShow(s){const b=cueBox();b.className='cue glass';b.innerHTML='<span 
  const pid=P.id,cues=s.cues;
  const f=()=>{if(!P||P.id!==pid||P.rec||!$('#cuN'))return;const t=songTime(),bt=60000/(P.bpm||80);
   if(t!=null){let i=-1;for(let k=0;k<cues.length;k++){if(cues[k].t<=t)i=k;else break}
-   const cur=cues[i],nx=cues[i+1];$('#cuN').textContent=cur?cur.c:'·';
-   if(nx){const dt=nx.t-t,n=Math.ceil(dt/bt);b.classList.toggle('soon',dt<=bt);$('#cuX').innerHTML=n<=4?`Next <b>${esc(nx.c)}</b> in ${n}`:`Next <b>${esc(nx.c)}</b>`}
+   const cur=cues[i],nx=cues[i+1],kn=keyShift(s);$('#cuN').textContent=cur?trChord(cur.c,kn):'·';
+   if(nx){const dt=nx.t-t,n=Math.ceil(dt/bt);b.classList.toggle('soon',dt<=bt);$('#cuX').innerHTML=n<=4?`Next <b>${esc(trChord(nx.c,kn))}</b> in ${n}`:`Next <b>${esc(trChord(nx.c,kn))}</b>`}
    else{b.classList.remove('soon');$('#cuX').textContent=cur?'Last chord':''}}
   requestAnimationFrame(f)};f()}
 function cueSheet(s){if(!spId(s.spotify)){sheet('Chord cues',`<p class="small">Chord cues follow the song, so this song needs its Spotify link first.</p><button class="btn acc" id="cqL">Add the Spotify link</button>`);$('#cqL').onclick=()=>{closeSheet();setScroll(false);editSong(s.id)};return}
