@@ -12,6 +12,7 @@
 .stp{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.stp output{min-width:140px;text-align:center;font-weight:700}.kx{color:var(--chord);font-family:var(--mono)}
 .jump .lp{flex:none}.jump .pill.lp.lon{background:transparent;color:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .drill{display:flex;justify-content:center;gap:18px;padding:16px;margin-bottom:12px}.drill>div{flex:0 1 150px}.cd{width:100%;height:auto;display:block}.cd line{stroke:var(--mute);stroke-width:1.5}.cd .dt{fill:var(--ink)}.cd .op{fill:none;stroke:var(--ink);stroke-width:1.5}.cd .mk,.cd .cn{fill:var(--mute);font:600 14px system-ui}.cd .cn{font-size:16px}.cd.on .dt{fill:var(--acc)}.cd.on .cn{fill:var(--acc)}.cd.on line{stroke:var(--ink)}
+.lane .lnw{margin:10px;padding:8px 0;position:relative;overflow:hidden}.lane canvas{display:block;width:100%}.lnci{position:absolute;inset:0;display:grid;place-items:center;font:800 64px system-ui;color:var(--acc);pointer-events:none}.lnn{margin:0 14px 8px;font-weight:600;min-height:20px}.lane .ctl{position:static;margin:0 10px}
 .lbl2{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.lbl2 .link{white-space:nowrap}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"SF Pro Text",sans-serif;overflow-x:clip;min-height:100vh}
@@ -282,7 +283,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 1.6</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 1.7</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -431,6 +432,61 @@ function keySheet(s){const ch=chordsIn(s.text).filter(c=>/^[A-G]/.test(c));
   const kr=$('#kR');if(kr)kr.onclick=()=>{delete s.key;delete s.capo;save();paintKey(s);draw()}};
  draw()}
 
+/* ---------- play-along lane (RIFF-12): notes from the tab slide to a hit line in time with the click ---------- */
+const SNAME=['High e','B','G','D','A','Low E'];
+function tabNotes(text){const ls=text.split('\n'),isT=l=>/^[eBGDAEbgdae]\s?[|:]/.test(unstamp(l).trim());const blocks=[];let cur=null;
+ ls.forEach((l,i)=>{if(isT(l)){if(!cur){cur={start:i,rows:[]};blocks.push(cur)}cur.rows.push(unstamp(l).trim())}else cur=null});
+ const ev=[];let b=0;
+ blocks.filter(x=>x.rows.length>=4).forEach(bl=>{const rows=bl.rows.slice(0,6),cols=new Map();
+  rows.forEach((r,si)=>{const o=r.search(/[|:]/)+1,body=r.slice(o);const re=/\d{1,2}/g;let m;while((m=re.exec(body))){const c=m.index;if(!cols.has(c))cols.set(c,[]);cols.get(c).push({s:si+(6-rows.length),f:+m[0]})}});
+  const keys=[...cols.keys()].sort((a,c)=>a-c);let prev=null;
+  keys.forEach(c=>{if(prev!=null)b+=Math.min(2,Math.max(.25,(c-prev)/4));ev.push({b,line:bl.start,n:cols.get(c)});prev=c});
+  if(keys.length)b+=1});
+ return ev}
+let LN=null;
+function laneStop(){if(LN){cancelAnimationFrame(LN.raf);LN.raf=0;LN.run=false}stopMetro()}
+function laneOpen(s){const ev=tabNotes(s.text);if(!ev.length){toast('Play along needs tab lines with fret numbers, like e|---0---3---|');return}
+ const st=P?P.start:Date.now(),wm=P&&P.warm,curL=P&&$('#sheet .cur')?+$('#sheet .cur').dataset.l:0;
+ stopAll();view='lane';audio();
+ let from=0;ev.forEach((e,i)=>{if(e.line<=curL&&(i===0||ev[i-1].line!==e.line))from=i});
+ LN={s,ev,from,b0:ev[from].b,bpm:s.bpm||80,run:false,t0:0,raf:0,hits:0};
+ app.innerHTML=`<div class="pv lane">
+ <div class="pbar glass"><button class="pill" id="lnB" aria-label="Back to the song">${I.back}</button><div class="t"><b>Play along · ${esc(s.title)}</b><span>Notes slide to the line. Play each one as it lands.</span></div></div>
+ <div class="lnw glass"><canvas id="lnC" aria-hidden="true"></canvas><div class="lnci" id="lnCi" aria-hidden="true"></div></div>
+ <p class="small lnn" id="lnN" aria-live="polite">Tap Play. You get four clicks first.</p>
+ <div class="ctl glass"><div class="grp"><button class="pill on" id="lnP">${I.play} Play</button><button class="pill" id="lnR">From the top</button></div><span class="sep"></span>
+ <div class="grp"><button class="pill" id="lnM" aria-label="Slower">−</button><output id="lnBpm" class="small" style="min-width:58px;text-align:center;font-weight:700">${LN.bpm} BPM</output><button class="pill" id="lnPl" aria-label="Faster">+</button></div></div>
+ <p class="small mute" style="margin:8px 14px">Tabs don't store rhythm, so notes are spaced the way they are written. Slow it down with − until it feels right.</p></div>`;
+ const back=()=>{laneStop();LN=null;practice(s.id,{start:st,warm:wm})};
+ $('#lnB').onclick=back;
+ $('#lnP').onclick=()=>LN.run?lanePause():laneGo();
+ $('#lnR').onclick=()=>{lanePause();LN.from=0;LN.b0=ev[0].b;laneGo()};
+ const bump=d=>{const spb=60/LN.bpm,cb=LN.run?(tnow()-LN.t0)/spb:null;LN.bpm=Math.min(240,Math.max(30,LN.bpm+d));s.bpm=LN.bpm;save();$('#lnBpm').textContent=LN.bpm+' BPM';
+  if(LN.run){M.bpm=LN.bpm;LN.t0=tnow()-cb*(60/LN.bpm)}};
+ $('#lnM').onclick=()=>bump(-5);$('#lnPl').onclick=()=>bump(5);
+ laneSize();addEventListener('resize',laneSize);laneDraw();awake(true)}
+function laneSize(){const c=$('#lnC');if(!c)return;const r=c.parentElement.getBoundingClientRect(),dpr=devicePixelRatio||1;c.width=Math.max(300,r.width||600)*dpr;c.height=300*dpr;c.style.height='300px';if(LN&&!LN.run)laneDraw()}
+function laneGo(){if(!LN)return;audio();const spb=60/LN.bpm;startMetro(LN.bpm,null);LN.t0=tnow()+.12+4*spb-LN.b0*spb;LN.run=true;LN.ci=-1;
+ const p=$('#lnP');p.innerHTML=`${I.pause} Pause`;p.classList.remove('on');const tick=()=>{if(!LN||!LN.run)return;laneDraw();LN.raf=requestAnimationFrame(tick)};tick()}
+function lanePause(){if(!LN)return;if(LN.run){const spb=60/LN.bpm,cb=(tnow()-LN.t0)/spb;let i=LN.ev.findIndex(e=>e.b>=cb-.01);if(i<0)i=0;
+  let j=i;while(j>0&&LN.ev[j-1].line===LN.ev[i].line&&LN.ev[i].b-LN.ev[j-1].b<4)j--;LN.from=j;LN.b0=LN.ev[j].b}
+ LN.run=false;cancelAnimationFrame(LN.raf);stopMetro();const p=$('#lnP');if(p){p.innerHTML=`${I.play} Play`;p.classList.add('on')}const ci=$('#lnCi');if(ci)ci.textContent='';laneDraw()}
+function laneDraw(){const c=$('#lnC');if(!c||!LN)return;const spb=60/LN.bpm,cb=LN.run?(tnow()-LN.t0)/spb:LN.b0-4,ev=LN.ev;
+ const ci=$('#lnCi');if(ci){const k=LN.b0-cb;ci.textContent=LN.run&&k>0&&k<=4?Math.ceil(k):''}
+ let nx=LN.run?ev.find(e=>e.b>=Math.max(cb-.12,LN.b0-.01)):ev[LN.from];const nn=$('#lnN');
+ if(nn){const t=nx?nx.n.map(n=>`${SNAME[n.s]} ${n.f===0?'open':'fret '+n.f}`).join(' + '):'End of the tab. Tap From the top to go again.';if(nn.textContent!==t)nn.textContent=t}
+ if(LN.run&&!nx&&cb>ev[ev.length-1].b+2){lanePause();LN.from=0;LN.b0=ev[0].b;return}
+ const g=c.getContext&&c.getContext('2d');if(!g)return;const W=c.width,H=c.height,d=devicePixelRatio||1,top=24*d,lh=(H-top-16*d)/6,hx=W*.18,ppb=110*d;
+ g.clearRect(0,0,W,H);const css=getComputedStyle(document.documentElement),acc=css.getPropertyValue('--acc').trim()||'#ff7a59';
+ g.strokeStyle='rgba(255,255,255,.16)';g.lineWidth=1*d;for(let i=0;i<6;i++){const y=top+lh*(i+.5);g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+ g.fillStyle='rgba(235,235,245,.6)';g.font=`600 ${12*d}px system-ui`;g.textBaseline='middle';SN.slice().reverse().forEach((n,i)=>g.fillText(n,6*d,top+lh*(i+.5)));
+ for(let k=Math.ceil(cb);k<cb+W/ppb;k++){const x=hx+(k-cb)*ppb;g.strokeStyle=k%4===0?'rgba(255,255,255,.12)':'rgba(255,255,255,.05)';g.beginPath();g.moveTo(x,top);g.lineTo(x,H-16*d);g.stroke()}
+ g.strokeStyle=acc;g.lineWidth=3*d;g.beginPath();g.moveTo(hx,top-8*d);g.lineTo(hx,H-8*d);g.stroke();
+ g.textAlign='center';g.font=`700 ${16*d}px ui-monospace,Menlo,monospace`;
+ ev.forEach(e=>{const x=hx+(e.b-cb)*ppb;if(x<30*d||x>W+40*d||e.b<LN.b0-.01)return;const near=Math.abs(e.b-cb)<.15,past=e.b<cb-.15;
+  e.n.forEach(n=>{const y=top+lh*(n.s+.5),r=15*d;g.globalAlpha=past?.25:1;g.fillStyle=near?acc:'rgba(255,122,89,.28)';g.beginPath();g.arc(x,y,near?r*1.2:r,0,7);g.fill();
+   g.fillStyle=near?'#1d0b05':'#f5f5f7';g.fillText(String(n.f),x,y+1*d)})});g.globalAlpha=1;g.textAlign='left'}
+
 let P=null;
 function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  const idx=S.songs.indexOf(s),nxt=S.songs[idx+1];
@@ -438,7 +494,7 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  P={loop:null,id,start:opts.start||opts.warmStart||Date.now(),warm:!!(opts.warmStart||opts.warm),scroll:false,pos:0,last:0,raf:0,metro:false,bpm:s.bpm||80,speed:s.speed||3};
  const lines=s.text.split('\n'),secs=lines.map((l,i)=>({i,t:unstamp(l).trim().replace(/^\[|\]$/g,'').replace(/:$/,'').trim()})).filter(x=>lineClass(lines[x.i])==='sec'&&x.t).map(x=>({i:x.i,t:x.t.length>18?x.t.slice(0,17)+'…':x.t.replace(/^./,c=>c.toUpperCase())}));
  app.innerHTML=`<div class="pv">
- <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${idx+1} of ${S.songs.length}${s.artist?' · '+esc(s.artist):' · tap a line to start there'}</span></div><button class="pill${s.key||s.capo?' on':''}" id="pK" aria-label="Key and capo">${esc(keyLabel(s))}</button><button class="pill" id="pC">Chords</button><button class="pill" id="pE">Edit</button></div>
+ <div class="pbar glass"><button class="pill" id="pB" aria-label="Back to songs">${I.back}</button><div class="t"><b>${esc(s.title)}</b><span>${idx+1} of ${S.songs.length}${s.artist?' · '+esc(s.artist):' · tap a line to start there'}</span></div>${tabNotes(s.text).length?'<button class="pill" id="pLa">Play along</button>':''}${chordsIn(s.text).some(c=>/^[A-G]/.test(c))||s.key||s.capo?`<button class="pill${s.key||s.capo?' on':''}" id="pK" aria-label="Key and capo">${esc(keyLabel(s))}</button>`:''}<button class="pill" id="pC">Chords</button><button class="pill" id="pE">Edit</button></div>
  ${P.warm?`<div class="banner glass"><i></i>Warm-up done. Now your song.</div>`:''}
  ${s.cues&&s.cues.length?'<div class="cue glass" id="cue"></div>':''}
  ${secs.length>1?`<nav class="jump" id="jump" aria-label="Jump to a part"><button class="pill lp" id="pL" aria-pressed="false" aria-label="Loop the part you are on">↻ Loop</button>${secs.map((x,k)=>`<button class="pill" data-j="${x.i}">${esc(x.t)}</button>`).join('')}</nav>`:''}
@@ -475,7 +531,7 @@ function practice(id,opts={}){const s=getSong(id);if(!s)return home();
  $('#pE').onclick=()=>{setScroll(false);editSong(id)};
  $('#pB').onclick=()=>leave(false);$('#pD').onclick=()=>leave(true);
  if(nxt){const go=e=>{e.stopPropagation();leave(true,nxt.id)};$('#pN').onclick=go;$('#pN2').onclick=go}
- $('#pC').onclick=()=>cueSheet(s);$('#pK').onclick=()=>keySheet(s);if(s.cues&&s.cues.length)cueShow(s);
+ $('#pC').onclick=()=>cueSheet(s);if($('#pK'))$('#pK').onclick=()=>keySheet(s);if($('#pLa'))$('#pLa').onclick=()=>laneOpen(s);if(s.cues&&s.cues.length)cueShow(s);
  if(spId(s.spotify)){if(spSignedIn())rpMount(spId(s.spotify));else{spMount(spId(s.spotify));const x=document.createElement('button');x.className='spx';x.textContent='Sign in to Spotify on this '+devName()+' to play full songs and pick your iPad or iPhone';x.onclick=e=>{e.stopPropagation();spSheet()};$('#sp').after(x)}}
  if(ytId(s.lesson)){ytWire(s);$('#ytW').onclick=()=>lessonBuild(id);
   $('#ytS').onclick=()=>{const t=ytTime();if(t==null)return toast('Play the lesson first, then tap Stamp line');const d=el.querySelector('.cur');if(!d)return toast('Tap a line first');const i=+d.dataset.l;
@@ -759,7 +815,7 @@ function finishWarm(){const song=getSong(W.song),min=Math.max(1,Math.round((Date
  $('#fGo').onclick=go;
  $('#fHome').onclick=()=>{clearInterval(W.t);logIt({d:today(),song:null,min,warm:true,only:true});home();toast(`Logged ${min} min of warm-up`)}}
 
-function stopAll(){ytStop();recCancel();vStop();V=null;spDestroy();stopMetro();if(P){P.scroll=false;P=null}if(W&&W.t)clearInterval(W.t);awake(false)}
+function stopAll(){laneStop();ytStop();recCancel();vStop();V=null;spDestroy();stopMetro();if(P){P.scroll=false;P=null}if(W&&W.t)clearInterval(W.t);awake(false)}
 
 /* ---------- tuner ---------- */
 const STR=[['E',82.41,'low'],['A',110],['D',146.83],['G',196],['B',246.94],['e',329.63,'high']];
