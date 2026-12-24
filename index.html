@@ -14,6 +14,8 @@
 .drill{display:flex;justify-content:center;gap:18px;padding:16px;margin-bottom:12px}.drill>div{flex:0 1 150px}.cd{width:100%;height:auto;display:block}.cd line{stroke:var(--mute);stroke-width:1.5}.cd .dt{fill:var(--ink)}.cd .op{fill:none;stroke:var(--ink);stroke-width:1.5}.cd .mk,.cd .cn{fill:var(--mute);font:600 14px system-ui}.cd .cn{font-size:16px}.cd.on .dt{fill:var(--acc)}.cd.on .cn{fill:var(--acc)}.cd.on line{stroke:var(--ink)}
 .lane .lnw{margin:10px;padding:8px 0;position:relative;overflow:hidden}.lane canvas{display:block;width:100%}.lnci{position:absolute;inset:0;display:grid;place-items:center;font:800 64px system-ui;color:var(--acc);pointer-events:none}.lnn{margin:0 14px 8px;font-weight:600;min-height:20px}.lane .ctl{position:static;margin:0 10px}
 .lvl{height:12px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;border:1px solid var(--line)}.lvl i{display:block;height:100%;width:0;background:var(--go);transition:width .06s}.lvl i.hot{background:#e5484d}
+.find{display:flex;gap:8px;align-items:center;padding:8px 8px 8px 14px;margin:18px 0 0;border-radius:999px}.find .in{flex:1;border:0;background:transparent;margin:0;padding:8px 0;font-size:16px}.find .in:focus{outline:none}.pst{margin-top:10px}.pst2{display:block;margin:8px auto 0}
+.pvx{font-family:var(--mono);font-size:13px;line-height:1.45;max-height:42vh;overflow:auto;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 12px;white-space:pre}.pvx .ch{color:var(--chord)}.pvx .sec{color:var(--acc);font-weight:700}
 .lbl2{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.lbl2 .link{white-space:nowrap}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"SF Pro Text",sans-serif;overflow-x:clip;min-height:100vh}
@@ -284,7 +286,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 2.0</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill${AMP?' on':''}" id="ampTop">${AMP?'Amp on':'Amp'}</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 2.1</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill${AMP?' on':''}" id="ampTop">${AMP?'Amp on':'Amp'}</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -293,6 +295,8 @@ function home(){stopAll();closeTuner();view='home';
   <button class="btn acc" id="go">${I.play} Warm up, then play</button>
   <div class="row2"><span class="mute small">${S.warm.scales.length} scale${S.warm.scales.length===1?'':'s'} · about ${est} min</span><button class="link" id="setup">Change warm-up</button></div>
  </section>
+ <form class="find glass" id="fdF" role="search"><input class="in" id="fdQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="Find a song: name and artist" aria-label="Find a song"><button class="pill on" id="fdGo" type="submit">Search</button></form>
+ ${S.lastFind&&Date.now()-S.lastFind.at<6*3600e3?`<button class="btn acc pst" id="fdP">Paste the tab you copied for ${esc(S.lastFind.q)}</button>`:`<button class="link small pst2" id="fdP">Copied a tab already? Paste it</button>`}
  <div class="plh"><h3>My playlist</h3>${S.songs.length>1?`<button class="link" id="arr">${arranging?'Done':'Arrange'}</button>${arranging?'':`<button class="pill on" id="all">${I.play} Play all</button>`}`:''}</div>
  <div class="songs">${S.songs.map((s,i)=>arranging?`<div class="song glass"><div><b>${i+1}. ${esc(s.title)}</b><span>${esc(s.artist||'')}</span></div><span class="mv"><button class="pill" data-up="${i}" aria-label="Move up" ${i===0?'disabled':''}>↑</button><button class="pill" data-dn="${i}" aria-label="Move down" ${i===S.songs.length-1?'disabled':''}>↓</button></span></div>`:`<button class="song glass" data-id="${esc(s.id)}"><div><b>${esc(s.title)}</b><span>${esc(s.artist?s.artist+' · ':'')}${lastPlayed(s.id)}</span></div><i class="go">${I.play}</i></button>`).join('')}
   ${arranging?'':'<button class="add" id="add">+ Add a song</button>'}</div>
@@ -308,6 +312,7 @@ function home(){stopAll();closeTuner();view='home';
  app.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>mv(+b.dataset.dn,+b.dataset.dn+1));
  $('#setup').onclick=setup;
  $('#bk').onclick=backup;hsWire();
+ $('#fdF').onsubmit=e=>{e.preventDefault();findTabs($('#fdQ').value)};$('#fdP').onclick=pasteSong;
  const p=$('#pick');if(p)p.onchange=()=>{if(p.value==='__all')S.thenAll=true;else{S.thenAll=false;S.lastSong=p.value}save()};
  $('#go').onclick=()=>{if(!S.songs.length&&!S.warm.scales.length)return editSong();warmup()};
  scrollTo(0,0)}
@@ -322,7 +327,7 @@ function editSong(id){const s=id?getSong(id):null;
  <label class="f" for="fSp">Spotify link (optional)</label><input class="in" id="fSp" inputmode="url" autocapitalize="off" autocorrect="off" value="${s&&spId(s.spotify)?'https://open.spotify.com/track/'+s.spotify:''}" placeholder="In Spotify: Share, then Copy song link">
  <label class="f" for="fYt">YouTube lesson link (optional)</label><input class="in" id="fYt" inputmode="url" autocapitalize="off" autocorrect="off" value="${s&&ytId(s.lesson)?'https://youtu.be/'+s.lesson:''}" placeholder="In YouTube: Share, then Copy link">
  <button class="btn ghost" id="fL">Build from lesson: blank tab you fill in</button>
- <div class="lbl2"><label class="f" for="fX">Tab or chords: paste them as plain text</label><button class="link small" id="fFind">Find tabs online</button></div>
+ <div class="lbl2"><label class="f" for="fX">Tab or chords: paste them as plain text</label><button class="link small" id="fFind">Find tabs on Google</button></div>
  <textarea id="fX" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Paste here. Chords over lyrics and e|---0--- tab lines both work.">${esc(s?s.text:'')}</textarea>
  <label class="file">Or open a .txt file<input type="file" id="fF" accept=".txt,text/plain"></label>
  <label class="f">Backing track (optional)</label><p class="small mute" id="fBtS" style="margin:0 0 6px">An audio file you own, like a backing track or a song with the guitar taken out. It stays on this device and is not in backups.</p>
@@ -950,9 +955,37 @@ function hsBox(){if(isApp())return S.songs.length<=1&&!S.tipHs?`<div class="hs g
  return `<details class="hs glass" id="hsBox"><summary>Put Riff on your home screen</summary>${hsPrompt?`<p class="small mute">Riff opens full screen from its own icon.</p><button class="btn acc" id="hsGo">Add Riff to my home screen</button><ol class="small">${move}</ol>`:isApple()?`<ol class="small"><li>In Safari, tap <b>Share</b> (the square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>${move}</ol>`:`<ol class="small"><li>Open your browser menu (⋮ or ⋯).</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b>.</li>${move}</ol>`}</details>`}
 function hsWire(){const g=$('#hsGo');if(g)g.onclick=async()=>{const e=hsPrompt;hsPrompt=null;try{e.prompt();await e.userChoice}catch(x){}home()};
  const x=$('#hsX');if(x)x.onclick=()=>{S.tipHs=1;save();home()}}
-/* ---------- Find tabs (RIFF-14): opens a private web search, Riff never downloads tabs ---------- */
-function findTabs(title,artist){title=String(title||'').trim();if(!title){toast('Type the song title first');return}
- window.open('https://duckduckgo.com/?q='+encodeURIComponent(`${title} ${artist||''} guitar tab`.replace(/\s+/g,' ').trim()),'_blank','noopener')}
+/* ---------- Find a song + Paste (RIFF-19): search on Google, copy the tab, paste it into Riff. Tabs stay on this device. ---------- */
+function findTabs(title,artist){const q=`${String(title||'').trim()} ${String(artist||'').trim()}`.replace(/\s+/g,' ').trim();if(!q){toast('Type a song first');return}
+ S.lastFind={q,at:Date.now()};save();window.open('https://www.google.com/search?q='+encodeURIComponent(q+' guitar tab'),'_blank','noopener');if(view==='home')setTimeout(home,300)}
+function cpLine(l){const re=/\[([^\]\s]{1,12})\]/g;let m,ok=false;const parts=[];let last=0;
+ while((m=re.exec(l))){if(!CHORD.test(m[1])||!/^[A-G]/.test(m[1]))continue;ok=true;parts.push([l.slice(last,m.index),m[1]]);last=re.lastIndex}
+ if(!ok)return[l];parts.push([l.slice(last),null]);let ly='',ch='';
+ parts.forEach(([t,c])=>{ly+=t;if(c){const at=Math.max(ly.length,ch.length?ch.length+1:0);ch=ch.padEnd(at)+c;if(ly.length<at)ly=ly.padEnd(at)}});
+ return ly.trim()?[ch,ly.replace(/\s+$/,'')]:[ch]}
+function tidyPaste(raw){let t=cleanPaste(raw).replace(/\u00a0/g,' ');const out=[];
+ t.split('\n').forEach(l=>{let x=l.replace(/\s+$/,'').replace(/^\s*[-*•]\s+(?=\S)/,'');if(/^\s*```/.test(x))return;
+  const h=x.match(/^\s*(?:#{1,4}\s*|\*\*|__)\s*\[?([A-Za-zÀ-ÿ\- ]{2,24}\s*\d{0,2})\]?\s*:?\s*(?:\*\*|__)?\s*:?\s*$/);
+  if(h&&/^(verse|chorus|bridge|intro|outro|riff|solo|pre-chorus|refrain|couplet|interlude|hook|breakdown|ending|tab|main riff)/i.test(h[1].trim())){out.push('['+h[1].trim().replace(/^./,c=>c.toUpperCase())+']');return}
+  x=x.replace(/\*\*(.+?)\*\*/g,'$1').replace(/^\s*[-*•]\s+(?=\S)/,'');
+  if(/^(report bad tab|print|autoscroll|font|transpose|chords used|x\s*$)/i.test(x.trim()))return;
+  cpLine(x).forEach(y=>out.push(y))});
+ return out.join('\n').replace(/\n{3,}/g,'\n\n').trim()}
+function guessMeta(text,q){let title='',artist='';
+ if(q){const m=q.match(/^(.*?)\s+(?:by|-|–|—)\s+(.*)$/i);if(m){title=m[1];artist=m[2]}else title=q}
+ if(!title){const l=text.split('\n').find(x=>x.trim()&&!lineClass(x));if(l)title=l.trim().slice(0,60)}
+ const cap=s=>s.replace(/\b([a-zà-ÿ])/g,c=>c.toUpperCase());return{title:cap(title.trim()).slice(0,80),artist:cap(artist.trim()).slice(0,80)}}
+async function pasteSong(){let raw='';try{raw=await navigator.clipboard.readText()}catch(e){}
+ if(!raw||raw.trim().length<8){editSong();toast('Press and hold in the tab box, then tap Paste');return}
+ const text=tidyPaste(raw),lf=S.lastFind&&Date.now()-S.lastFind.at<6*3600e3?S.lastFind.q:'',m=guessMeta(text,lf);previewSong(text,m)}
+function previewSong(text,m){const ls=text.split('\n'),parts=ls.filter(l=>lineClass(l)==='sec').length,chl=ls.filter(l=>lineClass(l)==='ch').length,lane=tabNotes(text).length>=4;
+ sheet('New song',`<div class="two"><div><label class="f" for="pvT">Title</label><input class="in" id="pvT" value="${esc(m.title)}"></div><div><label class="f" for="pvA">Artist</label><input class="in" id="pvA" value="${esc(m.artist)}"></div></div>
+ <p class="small mute" style="margin:10px 0 6px">Riff found ${parts?parts+' part'+(parts>1?'s':''):'no parts'}, ${chl} chord line${chl===1?'':'s'}${lane?', and tab lines for Play along':''}.</p>
+ <pre class="pvx">${ls.slice(0,40).map(l=>`<span class="${lineClass(l)}">${esc(l)||' '}</span>`).join('\n')}${ls.length>40?'\n…':''}</pre>
+ <button class="btn acc" id="pvS">Save to my playlist</button><button class="btn ghost" id="pvE">Fix it first</button>`);
+ const mk=()=>{const r={id:uid(),title:$('#pvT').value.trim()||m.title||'New song',artist:$('#pvA').value.trim(),text,bpm:80,speed:3};S.songs.push(r);S.lastSong=r.id;delete S.lastFind;save();return r};
+ $('#pvS').onclick=()=>{const r=mk();closeSheet();home();toast(`${r.title} added. Tap it to play.`)};
+ $('#pvE').onclick=()=>{const r=mk();closeSheet();editSong(r.id)}}
 
 /* ---------- backup ---------- */
 function backup(){const data=JSON.stringify({songs:S.songs,log:S.log,warm:S.warm,size:S.size});

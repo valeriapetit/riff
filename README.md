@@ -2,7 +2,7 @@
 
 A personal guitar practice web app: keep the tabs and chords of songs you like, warm up with scales, then play a song.
 
-**Version:** alpha 2.0
+**Version:** alpha 2.1
 
 **Open it:** https://valeriapetit.github.io/riff/
 
@@ -20,7 +20,7 @@ A personal guitar practice web app: keep the tabs and chords of songs you like, 
 - **Where it plays:** the pill next to Song shows the device the song plays on, like your iPad. On an iPad or phone, Riff picks that device's own Spotify app the first time; otherwise it asks. Tap the pill to switch. Riff never moves your music to another device by itself.
 - **Each device signs in once:** the Spotify sign-in stays on the device where you made it. On a signed-in device, tap the Spotify pill and send yourself the sign-in link: opening it on your iPad or phone skips the setup steps and leaves one Sign in button. Spotify only lists a device while its Spotify app is open, so the device list refreshes by itself every few seconds while it is open.
 - **Home screen:** Riff can sit on your iPad or iPhone home screen with its own guitar-pick icon and open full screen. The steps are at the bottom of the main screen. A home-screen Riff keeps its own songs, so move them over once with Back up or restore.
-- **Find tabs online:** in Add or Edit, the Find tabs online link opens a private DuckDuckGo search for the song's tab. You pick one and paste it. Riff never downloads tabs by itself.
+- **Find a song and paste it:** type any song in the Find a song box on the home screen and Riff opens a Google search for its guitar tab (Google's own AI answer shows there too). Copy the tab, come back and tap Paste: Riff cleans it up (bold headings become parts like [Verse], inline chords like [G]word go above the lyrics, site menus are dropped), shows a preview with the title and artist filled in, and saves it in one tap. Riff never downloads tabs by itself, and pasted tabs stay on your device.
 - **Key and capo:** the Key pill on a song moves the chords up or down, or shows the shapes to play with a capo (same sound, easier shapes). Riff can suggest the easiest capo fret. Only the chords on screen change; your saved tab stays as written, and tab lines with fret numbers don't move.
 - **Loop a part:** on songs with parts like [Verse] or [Chorus], tap Loop at the start of the part buttons and the part you are on repeats while it scrolls. Tap another part to loop that one, or Loop again to stop. The Spotify song pauses while you loop, because it can't jump back with the tab; the click keeps going.
 - **More warm-ups:** five more scales (A minor pentatonic positions 2 and 3, A blues, A natural minor, E major) and six chord change drills (Em and G, C and G, G and D, Am and C, D and A, G C D). A drill shows the chord shapes, switches on beat 1 of every bar for 8 bars a round, and warns you a beat before the change.
