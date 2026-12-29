@@ -286,7 +286,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 2.2</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill${AMP?' on':''}" id="ampTop">${AMP?'Amp on':'Amp'}</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 2.3</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill${AMP?' on':''}" id="ampTop">${AMP?'Amp on':'Amp'}</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
