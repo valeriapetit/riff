@@ -286,7 +286,7 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 2.1</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill${AMP?' on':''}" id="ampTop">${AMP?'Amp on':'Amp'}</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 2.2</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill${AMP?' on':''}" id="ampTop">${AMP?'Amp on':'Amp'}</button><button class="pill" id="addTop">+ Song</button></div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -300,7 +300,7 @@ function home(){stopAll();closeTuner();view='home';
  <div class="plh"><h3>My playlist</h3>${S.songs.length>1?`<button class="link" id="arr">${arranging?'Done':'Arrange'}</button>${arranging?'':`<button class="pill on" id="all">${I.play} Play all</button>`}`:''}</div>
  <div class="songs">${S.songs.map((s,i)=>arranging?`<div class="song glass"><div><b>${i+1}. ${esc(s.title)}</b><span>${esc(s.artist||'')}</span></div><span class="mv"><button class="pill" data-up="${i}" aria-label="Move up" ${i===0?'disabled':''}>↑</button><button class="pill" data-dn="${i}" aria-label="Move down" ${i===S.songs.length-1?'disabled':''}>↓</button></span></div>`:`<button class="song glass" data-id="${esc(s.id)}"><div><b>${esc(s.title)}</b><span>${esc(s.artist?s.artist+' · ':'')}${lastPlayed(s.id)}</span></div><i class="go">${I.play}</i></button>`).join('')}
   ${arranging?'':'<button class="add" id="add">+ Add a song</button>'}</div>
- ${hsBox()}<div class="foot">${I.lock}Private: everything stays on this device. No account, no tracking.<br><button class="link small" id="bk">Back up or restore my songs</button></div>
+ ${hsBox()}<div class="foot">${I.lock}Private: everything stays on this device. No account, no tracking.<br><button class="link small" id="bk">Back up or restore my songs</button><br><a class="link small" href="terms.html">Conditions · Terms</a> · <a class="link small" href="https://form.jotform.com/263624394381058" target="_blank" rel="noopener">Confidentialité · Privacy form</a></div>
  </div>`;
  app.querySelectorAll('button.song').forEach(b=>b.onclick=()=>practice(b.dataset.id));
  $('#addTop').onclick=()=>editSong();if($('#add'))$('#add').onclick=()=>editSong();
