@@ -8,6 +8,7 @@
 <style>
 :root{color-scheme:dark;--bg:#07090c;--card:rgba(26,28,34,.62);--solid:#16191e;--ink:#f5f5f7;--mute:rgba(235,235,245,.64);--line:rgba(255,255,255,.13);--acc:#ff7a59;--accInk:#1d0b05;--chord:#ffb39c;--go:#30d158;--lock:#30a46c;--glass:blur(26px) saturate(185%);--rim:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(255,255,255,.04);--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 *{box-sizing:border-box;min-width:0}
+.tc{padding:14px 16px;margin:0 0 14px;position:relative}.tc b{display:block;padding-right:34px}.tc ul{margin:8px 0;padding-left:18px}.tc li{margin:3px 0}.tc .x{position:absolute;top:10px;right:10px}.tc .row2{margin-top:6px}
 .hs{padding:14px 16px;margin:18px 0 0}.hs summary{cursor:pointer;font-weight:600;list-style:none}.hs summary::-webkit-details-marker{display:none}.hs summary::after{content:' ›';color:var(--mute)}.hs[open] summary::after{content:' ⌄'}.hs ol{margin:10px 0 0;padding-left:20px}.hs li{margin:4px 0}.hs .btn{margin-top:8px}
 .stp{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.stp output{min-width:140px;text-align:center;font-weight:700}.kx{color:var(--chord);font-family:var(--mono)}
 .jump .lp{flex:none}.jump .pill.lp.lon{background:transparent;color:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
@@ -286,7 +287,8 @@ function home(){stopAll();closeTuner();view='home';
  const week=days.reduce((a,x)=>a+minsOn(x.k),0),st=streak(),song=curSong();
  const est=warmMinutes();
  app.innerHTML=`<div class="wrap">
- <div class="top"><h1>Riff<small>alpha 2.3</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill${AMP?' on':''}" id="ampTop">${AMP?'Amp on':'Amp'}</button><button class="pill" id="addTop">+ Song</button></div>
+ <div class="top"><h1>Riff<small>alpha 2.4</small></h1><button class="pill" id="tuneTop">Tune</button><button class="pill${AMP?' on':''}" id="ampTop">${AMP?'Amp on':'Amp'}</button><button class="pill" id="addTop">+ Song</button></div>
+ <div id="tcN">${tcHtml()}</div>
  <section class="hero glass">
   <h2>${didOn(t)?'You practiced today':'Ready when you are'}</h2>
   <p class="mute small">${week?`${week} min this week`:'Nothing logged this week yet'}${st>1?` · ${st}-day streak`:''}</p>
@@ -311,7 +313,7 @@ function home(){stopAll();closeTuner();view='home';
  app.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>mv(+b.dataset.up,+b.dataset.up-1));
  app.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>mv(+b.dataset.dn,+b.dataset.dn+1));
  $('#setup').onclick=setup;
- $('#bk').onclick=backup;hsWire();
+ $('#bk').onclick=backup;hsWire();tcWire();
  $('#fdF').onsubmit=e=>{e.preventDefault();findTabs($('#fdQ').value)};$('#fdP').onclick=pasteSong;
  const p=$('#pick');if(p)p.onchange=()=>{if(p.value==='__all')S.thenAll=true;else{S.thenAll=false;S.lastSong=p.value}save()};
  $('#go').onclick=()=>{if(!S.songs.length&&!S.warm.scales.length)return editSong();warmup()};
@@ -1000,6 +1002,15 @@ function backup(){const data=JSON.stringify({songs:S.songs,log:S.log,warm:S.warm
   S=Object.assign(fresh(),d,{warm:Object.assign(fresh().warm,d.warm||{})});save();closeSheet();home();toast(`Restored ${S.songs.length} songs`)}catch(e){toast('That is not a Riff backup')}}}
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(view==='practice'||view==='warm'))awake(true)});
-home();spReturn();spHash();
+// Terms change notice: terms-changes.json sits next to terms.html. New date + new lines = one card, once.
+const TCK='riff.terms';let TC=null;
+function tcHtml(){if(!TC)return'';return `<div class="tc glass" role="status"><b>Nouveautés dans les conditions · What changed in the terms</b><ul class="small">${TC.fr.map(x=>`<li lang="fr">${esc(x)}</li>`).join('')}${TC.en.map(x=>`<li lang="en">${esc(x)}</li>`).join('')}</ul><div class="row2"><a class="link small" href="terms.html">Lire tout · Read it all</a><button class="pill on" id="tcOk">OK</button></div><button class="pill x" id="tcX" aria-label="Fermer · Close">✕</button></div>`}
+function tcSeen(){if(TC){try{localStorage.setItem(TCK,TC.version)}catch(e){}TC=null}const n=document.getElementById('tcN');if(n)n.innerHTML=''}
+function tcWire(){['tcOk','tcX'].forEach(i=>{const b=document.getElementById(i);if(b)b.onclick=tcSeen})}
+function tcCheck(){if(typeof fetch!=='function')return;fetch('terms-changes.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.version)return;let seen=null;try{seen=localStorage.getItem(TCK)}catch(e){}
+ if(!seen){try{localStorage.setItem(TCK,j.version)}catch(e){}return}
+ if(String(j.version)>seen&&((j.fr||[]).length||(j.en||[]).length)){TC={version:String(j.version),fr:(j.fr||[]).slice(0,3),en:(j.en||[]).slice(0,3)};const n=document.getElementById('tcN');if(n){n.innerHTML=tcHtml();tcWire()}}
+ else if(String(j.version)>seen){try{localStorage.setItem(TCK,j.version)}catch(e){}}}).catch(()=>{})}
+home();spReturn();spHash();tcCheck();
 }
 </script></body></html>

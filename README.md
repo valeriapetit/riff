@@ -2,7 +2,7 @@
 
 A personal guitar practice web app: keep the tabs and chords of songs you like, warm up with scales, then play a song.
 
-**Version:** alpha 2.3
+**Version:** alpha 2.4
 
 **Open it:** https://valeriapetit.github.io/riff/
 
@@ -46,3 +46,10 @@ One HTML file, no libraries, no build step. Click track uses the Web Audio API. 
 ## License
 
 The code is under the MIT License (see LICENSE). The names Riff, its logo and its design stay Valeria Petit's. Song tabs are not part of this repository.
+
+## When the terms change
+
+1. Update terms.html and its "last updated" date (and the terms-version tag at the top).
+2. In terms-changes.json, set "version" to that date (YYYY-MM-DD) and write 1 to 3 short lines in "fr" and "en".
+
+Riff then shows a small card once, with a link to the full terms and an OK. Nothing to accept. A first visit saves the date quietly and shows nothing.
